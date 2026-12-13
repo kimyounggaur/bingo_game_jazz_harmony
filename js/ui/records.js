@@ -42,8 +42,21 @@ export function recordsScreen(ctx, params = {}) {
   let days = params.days === 0 ? 0 : (params.days || 30);
   const all = ctx.storage.loadRecords();
   const body = h('div', { class: 'records__body' });
+  let destroyed = false;
+  let activeCharts = [];
+  let chartTimer = null;
+
+  function cleanupCharts() {
+    if (chartTimer !== null) {
+      clearTimeout(chartTimer);
+      chartTimer = null;
+    }
+    for (const c of activeCharts) c.destroy();
+    activeCharts = [];
+  }
 
   function render() {
+    cleanupCharts();
     const stageAll = filterRecords(all, { stage });
     const shown = filterRecords(all, { stage, days, now: new Date(ctx.now()) });
     if (all.length === 0) {
@@ -58,7 +71,7 @@ export function recordsScreen(ctx, params = {}) {
     const best = bests(stageAll);
     const periodGames = shown.length;
     const periodWins = shown.filter((r) => r.result === 'win').length;
-    const weak = weakChords(shown);
+    const weak = weakChords(shown).filter((w) => Object.hasOwn(CHORDS, w.id));
     const maxReaction = Math.max(0, ...series.map((d) => (d.reactionMs === null ? 0 : d.reactionMs / 1000)));
     const reactionMax = niceMax(maxReaction, 4);
     const emptyPeriod = '이 기간에는 기록이 없어요. 기간을 "전체"로 바꿔 보세요.';
@@ -81,13 +94,13 @@ export function recordsScreen(ctx, params = {}) {
         title: '평균 반응시간',
         note: '맞힌 호출만 세요. 짧을수록 좋아요.',
         series: [
-          { name: '평균 반응시간', points: series.map((d) => ({ date: d.date, value: d.reactionMs === null ? null : d.reactionMs / 1000, games: d.games })) },
+          { name: '평균 반응시간', points: series.map((d) => ({ date: d.date, value: d.reactionMs === null ? null : d.reactionMs / 1000, games: d.reactionGames })) },
         ],
         yMin: 0,
         yMax: reactionMax,
         yTicks: [0, reactionMax / 4, reactionMax / 2, (reactionMax * 3) / 4, reactionMax],
         format: (v) => `${Number.isInteger(v) ? v : v.toFixed(1)}초`,
-        emptyText: emptyPeriod,
+        emptyText: shown.length === 0 ? emptyPeriod : '반응시간이 기록된 판이 아직 없어요.',
       }),
       lineChart({
         title: '빙고까지 호출 수',
@@ -99,7 +112,7 @@ export function recordsScreen(ctx, params = {}) {
         yMax: 25,
         yTicks: [5, 10, 15, 20, 25],
         format: (v) => `${Number.isInteger(v) ? v : v.toFixed(1)}번`,
-        emptyText: '목표 1줄로 빙고를 만든 판이 아직 없어요.',
+        emptyText: shown.length === 0 ? emptyPeriod : '목표 1줄로 빙고를 만든 판이 아직 없어요.',
       }),
     ];
 
@@ -128,16 +141,21 @@ export function recordsScreen(ctx, params = {}) {
                   onClick: async () => {
                     const unlocking = ctx.audio.unlock();
                     await ctx.waitAudio(unlocking);
+                    if (destroyed) return;
                     ctx.audio.playChord(chordVoicing(w.id));
                   },
-                }, h('span', { 'aria-hidden': 'true' }, '▶'), chord.label),
+                }, chord.label),
                 h('div', { class: 'weak__meter', 'aria-hidden': 'true' },
                   h('div', { class: 'weak__fill', style: { width: `${Math.round(w.accuracy * 100)}%` } })),
                 h('span', { class: 'weak__value' }, `${percentText(w.accuracy)}`, h('small', null, ` ${w.called}번 중 ${w.correct}번`)));
             })),
           ]));
     // 화면에 붙은 뒤 너비에 맞춰 다시 그린다
-    setTimeout(() => charts.forEach((c) => c.redraw()), 0);
+    activeCharts = charts;
+    chartTimer = setTimeout(() => {
+      chartTimer = null;
+      if (!destroyed) activeCharts.forEach((c) => c.redraw());
+    }, 0);
   }
 
   function openExport() {
@@ -151,7 +169,7 @@ export function recordsScreen(ctx, params = {}) {
       title: '기록 내보내기',
       wide: true,
       body: [
-        h('p', null, `기록 ${all.length}판과 설정을 파일 하나로 저장해요. 다른 기기에서 "가져오기"로 합칠 수 있어요.`),
+        h('p', null, `기록 ${all.length}판과 설정을 파일 하나로 저장해요. 다른 기기에서 "가져오기"로 기록을 합칠 수 있어요.`),
         field,
         note,
       ],
@@ -201,7 +219,7 @@ export function recordsScreen(ctx, params = {}) {
       title: '기록 가져오기',
       wide: true,
       body: [
-        h('p', null, '이 앱에서 내보낸 파일을 고르거나 내용을 붙여 넣어 주세요. 이미 있는 판은 건너뛰고 새 판만 합쳐요.'),
+        h('p', null, '이 앱에서 내보낸 파일을 고르거나 내용을 붙여 넣어 주세요. 현재 설정은 그대로 두고, 이미 있는 판은 건너뛰며 새 기록만 합쳐요.'),
         h('label', { class: 'field__label', for: 'import-file' }, '파일 고르기'),
         fileInput,
         h('label', { class: 'field__label', for: 'import-text' }, '또는 내용 붙여넣기'),
@@ -286,5 +304,12 @@ export function recordsScreen(ctx, params = {}) {
 
   render();
 
-  return { el };
+  return {
+    el,
+    destroy() {
+      destroyed = true;
+      cleanupCharts();
+      ctx.audio.stopAll();
+    },
+  };
 }

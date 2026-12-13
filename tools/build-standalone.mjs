@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = process.argv[2]
   ? path.resolve(process.argv[2])
   : path.join(ROOT, 'dist', 'jazz-bingo-standalone.html');
-const read = (file) => readFile(path.join(ROOT, file), 'utf8');
+const read = async (file) => (await readFile(path.join(ROOT, file), 'utf8')).replace(/\r\n/g, '\n');
 
 /** 모듈들을 의존 순서대로 모아, 모듈마다 함수로 감싼 한 덩어리 코드로 만든다 */
 async function bundle(entry) {
@@ -29,7 +29,7 @@ async function bundle(entry) {
     const source = await read(file);
     const exported = [];
     const out = [];
-    for (const line of source.split('\n')) {
+    for (const line of source.split(/\r?\n/)) {
       const imp = /^import\s*\{([^}]*)\}\s*from\s*'([^']+)';?\s*$/.exec(line);
       if (imp) {
         const dep = path.posix.normalize(path.posix.join(path.posix.dirname(file), imp[2]));
@@ -75,12 +75,12 @@ const { SAMPLE_NOTES, sampleFile } = await import('../js/audio.js');
 let html = await read('index.html');
 
 // 1) CSS
-const cssFiles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\n?/g)].map((m) => m[1]);
+const cssFiles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\r?\n?/g)].map((m) => m[1]);
 if (cssFiles.length === 0) throw new Error('index.html 에 스타일시트가 없다');
 const css = (await Promise.all(cssFiles.map(read))).join('\n');
 if (/url\(/.test(css)) throw new Error('CSS 가 다른 파일을 가리킨다 (url). 한 파일에 넣을 수 없다');
 let first = true;
-html = html.replace(/<link rel="stylesheet" href="([^"]+)">\n?/g, () => {
+html = html.replace(/<link rel="stylesheet" href="([^"]+)">\r?\n?/g, () => {
   if (!first) return '';
   first = false;
   return `<style>\n${css}\n</style>\n`;
@@ -124,7 +124,7 @@ ${toneLicense}
 ${audioLicense}`.replace(/--/g, '- -');
 const notice = `<!--\n${noticeText}\n-->`;
 // 글자 인코딩 선언(meta charset)이 파일 앞쪽 1024바이트 안에 있어야 하므로, 긴 주석은 그 뒤에 둔다
-html = replaceOnce(html, /<meta name="viewport"[^>]*>\n/, `<meta name="viewport" content="width=device-width, initial-scale=1">\n${notice}\n`, 'viewport');
+html = replaceOnce(html, /<meta name="viewport"[^>]*>\r?\n/, `<meta name="viewport" content="width=device-width, initial-scale=1">\n${notice}\n`, 'viewport');
 
 for (const left of ['href="css/', 'src="js/', "from './"]) {
   if (html.includes(left)) throw new Error(`한 파일 버전에 바깥 파일 참조가 남았다: ${left}`);

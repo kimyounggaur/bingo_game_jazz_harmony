@@ -872,7 +872,7 @@ button.cell:active {
   opacity: 0.92;
 }
 
-/* Bm7(♭5)처럼 긴 이름은 좁은 화면(폭 360px)에서도 잘리지 않게 뒤쪽을 더 작게 쓴다 */
+/* B♭maj7·Bm7♭5처럼 긴 이름은 좁은 화면(폭 360px)에서도 잘리지 않게 뒤쪽을 더 작게 쓴다 */
 .cell__name--long .cell__suffix {
   font-size: 0.68em;
   letter-spacing: -0.04em;
@@ -1013,7 +1013,7 @@ button.cell:active {
 
 .board--compare .cell {
   border-radius: 9px;
-  font-size: clamp(11px, 3.2vw, 14px);
+  font-size: clamp(10px, 2.5vw, 13px);
 }
 
 .board--compare .cell__order {
@@ -1568,7 +1568,7 @@ button.cell:active {
   text-align: center;
 }
 
-@media (max-width: 430px) {
+@media (max-width: 560px) {
   .compare__boards {
     grid-template-columns: 1fr;
   }
@@ -2895,6 +2895,7 @@ __m["js/storage.js"] = (function () {
 // 나중에 계정 저장을 붙일 때는 이 모듈만 바꾸면 된다.
 
 const { CPU_LEVELS, DEFAULT_SETTINGS, STORAGE, TIME_LIMITS } = __m["js/config.js"];
+const { CHORDS } = __m["js/theory.js"];
 const { MODES } = __m["js/modes.js"];
 
 const RESULTS = ['win', 'lose', 'draw'];
@@ -2947,7 +2948,7 @@ function sanitizeRecord(raw) {
   const perChord = {};
   if (isObj(raw.perChord)) {
     for (const [id, v] of Object.entries(raw.perChord)) {
-      if (!/^[A-Za-z0-9]{1,12}$/.test(id) || !isObj(v)) continue;
+      if (!Object.hasOwn(CHORDS, id) || !isObj(v)) continue;
       if (!isInt(v.called) || !isInt(v.correct) || v.called < 1 || v.correct < 0 || v.correct > v.called) continue;
       perChord[id] = { called: v.called, correct: v.correct };
     }
@@ -3138,7 +3139,9 @@ function createStorage(backend = defaultBackend()) {
     const fresh = incoming.filter((r) => !known.has(r.id));
     const saved = saveRecords([...current, ...fresh]);
     if (!saved.ok) return { ok: false, message: '기록을 저장하지 못했어요. 저장 공간을 확인해 주세요.' };
-    return { ok: true, added: fresh.length, skipped: list.length - fresh.length, total: saved.records.length };
+    const keptIds = new Set(saved.records.map((r) => r.id));
+    const added = fresh.filter((r) => keptIds.has(r.id)).length;
+    return { ok: true, added, skipped: list.length - added, total: saved.records.length };
   }
 
   return {
@@ -3219,7 +3222,6 @@ function createAudio({
   let loadError = null;
   let loadTimer = null;
   const pending = new Set(); // 예약한 타이머
-  let sounding = []; // 지금 울리는 음들: { inst, names }
 
   function setStatus(next) {
     if (status === next) return;
@@ -3257,6 +3259,7 @@ function createAudio({
 
   function onSamplerReady() {
     clearLoadTimer();
+    loadError = null;
     if (status === 'loading' || status === 'synth') setStatus('piano');
   }
 
@@ -3268,12 +3271,14 @@ function createAudio({
 
   async function loadEmbedded() {
     const ctx = Tone.getContext();
-    const urls = {};
-    for (const note of SAMPLE_NOTES) {
-      const data = embedded[note];
-      if (!data) throw new Error(`embedded sample missing: ${note}`);
-      urls[note] = await ctx.decodeAudioData(base64ToArrayBuffer(data));
-    }
+    const entries = await Promise.all(
+      SAMPLE_NOTES.map(async (note) => {
+        const data = embedded[note];
+        if (!data) throw new Error(`embedded sample missing: ${note}`);
+        return [note, await ctx.decodeAudioData(base64ToArrayBuffer(data))];
+      }),
+    );
+    const urls = Object.fromEntries(entries);
     sampler = new Tone.Sampler({ urls, release: 0.9 });
     sampler.volume.value = -3;
     sampler.connect(getOutput());
@@ -3307,7 +3312,10 @@ function createAudio({
     // 너무 오래 걸리면 합성음으로 먼저 시작한다. 샘플이 뒤늦게 오면 피아노로 바꾼다.
     loadTimer = timers.set(() => {
       loadTimer = null;
-      if (status === 'loading') setStatus('synth');
+      if (status === 'loading') {
+        loadError = new Error('sample load timeout');
+        setStatus('synth');
+      }
     }, loadTimeoutMs);
   }
 
@@ -3362,14 +3370,11 @@ function createAudio({
     } catch {
       return null;
     }
-    const voice = { inst, names };
-    sounding.push(voice);
-    return voice;
+    return { inst, names };
   }
 
   function release(voice) {
     if (!voice) return;
-    sounding = sounding.filter((v) => v !== voice);
     try {
       voice.inst.triggerRelease(voice.names, Tone.now());
     } catch { /* 이미 끝난 소리 */ }
@@ -3379,7 +3384,6 @@ function createAudio({
   function stopAll() {
     for (const id of pending) timers.clear(id);
     pending.clear();
-    sounding = [];
     if (!Tone) return;
     for (const inst of [sampler, synth]) {
       if (!inst) continue;
@@ -3608,6 +3612,7 @@ function createUi(root) {
     function close() {
       if (closed) return;
       closed = true;
+      document.removeEventListener('keydown', onDocKey, true);
       backdrop.remove();
       const idx = open.indexOf(api);
       if (idx >= 0) open.splice(idx, 1);
@@ -3619,6 +3624,36 @@ function createUi(root) {
       if (!dismissible) return;
       close();
       if (onDismiss) onDismiss();
+    }
+
+    function onDocKey(e) {
+      if (open[open.length - 1] !== api) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        dismiss();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = [...dialog.querySelectorAll(FOCUSABLE)];
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!dialog.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
 
     const buttons = actions.map((action) => h('button', {
@@ -3646,34 +3681,12 @@ function createUi(root) {
       onMousedown: (e) => {
         if (e.target === backdrop) dismiss();
       },
-      onKeydown: (e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          dismiss();
-          return;
-        }
-        if (e.key !== 'Tab') return;
-        const items = [...dialog.querySelectorAll(FOCUSABLE)];
-        if (items.length === 0) {
-          e.preventDefault();
-          return;
-        }
-        const first = items[0];
-        const last = items[items.length - 1];
-        if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      },
     }, dialog);
 
     const api = { el: dialog, close };
     open.push(api);
     root.setAttribute('inert', '');
+    document.addEventListener('keydown', onDocKey, true);
     document.body.appendChild(backdrop);
     const target = dialog.querySelector('[data-autofocus]') || dialog.querySelector('.modal__title');
     if (target) target.focus();
@@ -3787,6 +3800,7 @@ function settingsSummary(settings) {
 
 function homeScreen(ctx) {
   let starting = false;
+  let destroyed = false;
   const summary = h('p', { class: 'home__summary' });
   const startButton = h('button', { type: 'button', class: 'btn btn--primary btn--xl', onClick: start }, '바로 시작');
   const audioNote = h('p', { class: 'notice', hidden: true });
@@ -3858,6 +3872,7 @@ function homeScreen(ctx) {
     const unlocking = ctx.audio.unlock();
     soundNote.textContent = '소리 준비 중…';
     await ctx.waitAudio(unlocking);
+    if (destroyed) return;
     if (ctx.audio.status === 'unavailable') {
       soundNote.textContent = '이 브라우저에서는 소리를 낼 수 없어요.';
       return;
@@ -3960,7 +3975,9 @@ function homeScreen(ctx) {
   return {
     el,
     destroy() {
+      destroyed = true;
       stopAudio();
+      ctx.audio.stopAll();
     },
   };
 }
@@ -4389,6 +4406,7 @@ class GameRunner {
     this.state = 'idle'; // idle | calling | answering | resolving | paused | ended | quit
     this.pausePending = false;
     this.resumeMode = null;
+    this.resolvingResult = null;
     this.timer = null;
     this.extraTimer = null;
     this.answerStartedAt = 0;
@@ -4441,6 +4459,7 @@ class GameRunner {
     this.#clearTimers();
     this.audio.stopAll();
     this.state = 'resolving';
+    this.resolvingResult = result;
     this.emit('resolved', result);
 
     let wait = result.outcome === 'correct' ? this.timing.feedbackCorrectMs : this.timing.feedbackWrongMs;
@@ -4462,16 +4481,17 @@ class GameRunner {
 
   #afterResolve(result) {
     this.timer = null;
-    if (result.ended) {
-      this.state = 'ended';
-      this.emit('ended', { outcome: result.ended, record: this.match.summary(new Date(this.now())) });
-      return;
-    }
     if (this.pausePending) {
       this.pausePending = false;
       this.state = 'paused';
-      this.resumeMode = 'next';
-      this.emit('paused', { pending: false });
+      this.resumeMode = result.ended ? 'ended' : 'next';
+      this.emit('paused', { pending: false, resumeMode: this.resumeMode });
+      return;
+    }
+    this.resolvingResult = null;
+    if (result.ended) {
+      this.state = 'ended';
+      this.emit('ended', { outcome: result.ended, record: this.match.summary(new Date(this.now())) });
       return;
     }
     this.#call(false);
@@ -4488,12 +4508,18 @@ class GameRunner {
       this.match.excludeReaction();
       this.state = 'paused';
       this.resumeMode = 'replay';
-      this.emit('paused', { pending: false });
+      this.emit('paused', { pending: false, resumeMode: 'replay' });
       return true;
     }
     if (this.state === 'resolving') {
+      if (this.extraTimer !== null) {
+        this.timers.clear(this.extraTimer);
+        this.extraTimer = null;
+      }
+      this.audio.stopAll();
       this.pausePending = true;
-      this.emit('paused', { pending: true });
+      const resumeMode = this.resolvingResult && this.resolvingResult.ended ? 'ended' : 'next';
+      this.emit('paused', { pending: true, resumeMode });
       return true;
     }
     return false;
@@ -4506,11 +4532,21 @@ class GameRunner {
   resume() {
     if (this.pausePending) {
       this.pausePending = false;
+      const result = this.resolvingResult;
+      this.#clearTimers();
+      this.#afterResolve(result);
       return true;
     }
     if (this.state !== 'paused') return false;
     const mode = this.resumeMode;
+    const result = this.resolvingResult;
     this.resumeMode = null;
+    this.resolvingResult = null;
+    if (mode === 'ended' && result) {
+      this.state = 'ended';
+      this.emit('ended', { outcome: result.ended, record: this.match.summary(new Date(this.now())) });
+      return true;
+    }
     this.#call(mode === 'replay');
     return true;
   }
@@ -4519,6 +4555,9 @@ class GameRunner {
   quit() {
     this.#clearTimers();
     this.audio.stopAll();
+    this.pausePending = false;
+    this.resolvingResult = null;
+    this.resumeMode = null;
     this.state = 'quit';
   }
 
@@ -4754,7 +4793,7 @@ function createBoardView({ board, variant = 'main', showNames = true, onPress = 
     const [root, suffix] = splitLabel(CHORDS[board[i]].label);
     const inner = [
       showNames
-        ? h('span', { class: (root + suffix).length >= 7 ? 'cell__name cell__name--long' : 'cell__name' }, h('span', { class: 'cell__root' }, root), h('span', { class: 'cell__suffix' }, suffix))
+        ? h('span', { class: (root + suffix).length >= 5 ? 'cell__name cell__name--long' : 'cell__name' }, h('span', { class: 'cell__root' }, root), h('span', { class: 'cell__suffix' }, suffix))
         : null,
       h('span', { class: 'cell__check', 'aria-hidden': 'true' }, '✓'),
       h('span', { class: 'cell__order', 'aria-hidden': 'true' }),
@@ -4954,6 +4993,8 @@ function gameScreen(ctx, { config, seed }) {
   const needsProgression = mode.rules.needsProgression;
   let destroyed = false;
   let exitIntent = false;
+  let resuming = false;
+  let lastResumeMode = 'replay';
   let pauseModal = null;
   let timerInterval = null;
   let deadline = 0;
@@ -5223,12 +5264,21 @@ function gameScreen(ctx, { config, seed }) {
     }
   }
 
-  function resume() {
+  async function resume() {
+    if (resuming) return;
+    resuming = true;
     closePauseModal();
     exitIntent = false;
-    if (destroyed) return;
-    runner.resume();
-    board.focus();
+    try {
+      // iOS Safari 등에서 앱 전환 후 중단된 AudioContext를 사용자 제스처 시점에 다시 켠다
+      const unlocking = ctx.audio.unlock();
+      await ctx.waitAudio(unlocking);
+      if (destroyed || runner.state === 'quit' || runner.state === 'ended' || exitIntent) return;
+      runner.resume();
+      board.focus();
+    } finally {
+      resuming = false;
+    }
   }
 
   function leave() {
@@ -5237,8 +5287,14 @@ function gameScreen(ctx, { config, seed }) {
     ctx.go('home');
   }
 
-  function onPaused() {
+  function onPaused({ resumeMode } = {}) {
+    if (resumeMode) lastResumeMode = resumeMode;
     stopTimerUi();
+    clearSounding();
+    if (noteTimer !== null) {
+      clearTimeout(noteTimer);
+      noteTimer = null;
+    }
     setStatus('일시정지');
     setHintsEnabled(false);
     board.setEnabled(false);
@@ -5254,9 +5310,14 @@ function gameScreen(ctx, { config, seed }) {
         ],
       });
     } else {
+      const msg = lastResumeMode === 'replay'
+        ? '계속하면 지금 호출을 처음부터 다시 들려드려요.'
+        : lastResumeMode === 'ended'
+          ? '계속하면 이번 판 결과를 확인해요.'
+          : '계속하면 다음 호출로 이어가요.';
       pauseModal = ctx.ui.modal({
         title: '일시정지',
-        body: h('p', null, '계속하면 지금 호출을 처음부터 다시 들려드려요.'),
+        body: h('p', null, msg),
         onDismiss: resume,
         actions: [
           { label: '계속하기', kind: 'primary', onClick: resume, focus: true },
@@ -5279,7 +5340,7 @@ function gameScreen(ctx, { config, seed }) {
     exitIntent = true;
     if (runner.isPaused) {
       closePauseModal();
-      onPaused();
+      onPaused({ resumeMode: lastResumeMode });
     } else if (!runner.pause()) {
       exitIntent = false;
       leave();
@@ -5297,12 +5358,16 @@ function gameScreen(ctx, { config, seed }) {
   }
 
   function useHint(type) {
+    if (runner.state === 'answering' && (type === 'replay' || type === 'reference' || type === 'arp' || type === 'noTension')) {
+      ctx.audio.unlock();
+    }
     const out = runner.hint(type);
     if (out && (type === 'replay' || type === 'reference' || type === 'arp' || type === 'noTension')) board.focus();
     return out;
   }
 
   function onKey(e) {
+    if (e.repeat) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = e.target && e.target.tagName ? e.target.tagName : '';
     const onBoard = Boolean(e.target && e.target.closest && e.target.closest('.board'));
@@ -5310,11 +5375,11 @@ function gameScreen(ctx, { config, seed }) {
       // 판 밖의 버튼에서는 스페이스가 그 버튼을 누르는 본래 동작을 한다
       if (!onBoard && (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'A')) return;
       e.preventDefault();
-      runner.hint('replay');
+      useHint('replay');
     } else if (e.code === 'KeyR' || e.key === 'r' || e.key === 'R') {
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       e.preventDefault();
-      runner.hint('reference');
+      useHint('reference');
     } else if (e.key === 'Escape') {
       e.preventDefault();
       requestPause();
@@ -5512,12 +5577,14 @@ function reviewScreen(ctx) {
   const misses = match.log.filter((e) => e.outcome !== 'correct');
   const groups = hasProgressions ? match.progressions('my') : [];
   let tab = 'wrong';
+  let destroyed = false;
   const panel = h('div', { class: 'review__panel', role: 'tabpanel', id: 'review-panel', tabindex: '0' });
   const playNote = h('p', { class: 'review__playing', role: 'status' });
 
   async function play(fn) {
     const unlocking = ctx.audio.unlock();
     await ctx.waitAudio(unlocking);
+    if (destroyed) return;
     fn();
   }
 
@@ -5663,6 +5730,7 @@ function reviewScreen(ctx) {
   return {
     el,
     destroy() {
+      destroyed = true;
       ctx.audio.stopAll();
     },
   };
@@ -5743,7 +5811,7 @@ function lineChart({ title, note = '', series, yMin, yMax, yTicks, format, empty
         h('details', { class: 'chart__details' }, h('summary', null, '표로 보기'), h('div', { class: 'chart__tablewrap' }, table)),
       ]);
 
-  if (dates.length === 0) return { el, redraw() {} };
+  if (dates.length === 0) return { el, redraw() {}, destroy() {} };
 
   const t0 = toTime(dates[0]);
   const t1 = toTime(dates[dates.length - 1]);
@@ -5828,7 +5896,7 @@ function lineChart({ title, note = '', series, yMin, yMax, yTicks, format, empty
       ends.push({ s, x: x(end.date), y: y(end.value), text: format(end.value) });
     }
 
-    // 선 끝의 값. 두 선의 글자가 겹치면 위아래로 벌린다.
+    // 선 끝의 값. 두 선의 글자가 겹치면 위아래로 벌리고, 그래프 영역 안에 머물게 한다.
     ends.sort((a, b) => a.y - b.y);
     for (let i = 1; i < ends.length; i += 1) {
       if (ends[i].y - ends[i - 1].y < 15) {
@@ -5836,6 +5904,15 @@ function lineChart({ title, note = '', series, yMin, yMax, yTicks, format, empty
         ends[i - 1].y = mid - 7.5;
         ends[i].y = mid + 7.5;
       }
+    }
+    const minEndY = m.top;
+    const maxEndY = m.top + plotH - 2;
+    for (const end of ends) {
+      end.y = Math.max(minEndY, Math.min(maxEndY, end.y));
+    }
+    if (ends.length === 2 && ends[1].y - ends[0].y < 15) {
+      if (ends[0].y <= minEndY) ends[1].y = Math.min(maxEndY, minEndY + 15);
+      else if (ends[1].y >= maxEndY) ends[0].y = Math.max(minEndY, maxEndY - 15);
     }
     for (const end of ends) {
       root.appendChild(svg('text', { class: 'chart__end', x: Math.min(end.x + 9, width - 2), y: end.y + 4 }, end.text));
@@ -5865,14 +5942,18 @@ function lineChart({ title, note = '', series, yMin, yMax, yTicks, format, empty
           h('b', null, p ? format(p.value) : '-')));
       }
       tooltip.hidden = false;
+      const rect = root.getBoundingClientRect();
+      const cssWidth = rect.width || width;
+      const cssDx = (dx / width) * cssWidth;
       const tipW = tooltip.offsetWidth || 150;
-      const left = Math.min(Math.max(4, dx - tipW / 2), width - tipW - 4);
+      const left = Math.min(Math.max(4, cssDx - tipW / 2), Math.max(4, cssWidth - tipW - 4));
       tooltip.style.left = `${left}px`;
     }
 
     function nearest(clientX) {
       const rect = root.getBoundingClientRect();
-      const px = clientX - rect.left;
+      const scale = rect.width > 0 ? width / rect.width : 1;
+      const px = (clientX - rect.left) * scale;
       let best = 0;
       let bestDist = Infinity;
       dates.forEach((date, i) => {
@@ -5907,20 +5988,32 @@ function lineChart({ title, note = '', series, yMin, yMax, yTicks, format, empty
 
   // 화면에 붙은 뒤에 너비를 재서 그린다. 너비가 바뀌면 다시 그린다.
   let lastWidth = 0;
+  let ro = null;
+  let fallbackTimer = null;
   const redraw = () => {
     const width = plot.clientWidth || 0;
+    if (width === 0) return;
     if (geometry && width === lastWidth) return;
     lastWidth = width;
     draw();
   };
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => redraw()).observe(plot);
+    ro = new ResizeObserver(() => redraw());
+    ro.observe(plot);
   } else {
-    setTimeout(redraw, 0);
+    fallbackTimer = setTimeout(redraw, 0);
   }
   draw();
 
-  return { el, redraw: draw, dates };
+  return {
+    el,
+    redraw,
+    dates,
+    destroy() {
+      if (ro) ro.disconnect();
+      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    },
+  };
 }
 
 /** 세로축 최댓값을 보기 좋은 숫자로 올린다. 예: 4.3 → 5, 7.2 → 8 */
@@ -5981,8 +6074,21 @@ function recordsScreen(ctx, params = {}) {
   let days = params.days === 0 ? 0 : (params.days || 30);
   const all = ctx.storage.loadRecords();
   const body = h('div', { class: 'records__body' });
+  let destroyed = false;
+  let activeCharts = [];
+  let chartTimer = null;
+
+  function cleanupCharts() {
+    if (chartTimer !== null) {
+      clearTimeout(chartTimer);
+      chartTimer = null;
+    }
+    for (const c of activeCharts) c.destroy();
+    activeCharts = [];
+  }
 
   function render() {
+    cleanupCharts();
     const stageAll = filterRecords(all, { stage });
     const shown = filterRecords(all, { stage, days, now: new Date(ctx.now()) });
     if (all.length === 0) {
@@ -5997,7 +6103,7 @@ function recordsScreen(ctx, params = {}) {
     const best = bests(stageAll);
     const periodGames = shown.length;
     const periodWins = shown.filter((r) => r.result === 'win').length;
-    const weak = weakChords(shown);
+    const weak = weakChords(shown).filter((w) => Object.hasOwn(CHORDS, w.id));
     const maxReaction = Math.max(0, ...series.map((d) => (d.reactionMs === null ? 0 : d.reactionMs / 1000)));
     const reactionMax = niceMax(maxReaction, 4);
     const emptyPeriod = '이 기간에는 기록이 없어요. 기간을 "전체"로 바꿔 보세요.';
@@ -6020,13 +6126,13 @@ function recordsScreen(ctx, params = {}) {
         title: '평균 반응시간',
         note: '맞힌 호출만 세요. 짧을수록 좋아요.',
         series: [
-          { name: '평균 반응시간', points: series.map((d) => ({ date: d.date, value: d.reactionMs === null ? null : d.reactionMs / 1000, games: d.games })) },
+          { name: '평균 반응시간', points: series.map((d) => ({ date: d.date, value: d.reactionMs === null ? null : d.reactionMs / 1000, games: d.reactionGames })) },
         ],
         yMin: 0,
         yMax: reactionMax,
         yTicks: [0, reactionMax / 4, reactionMax / 2, (reactionMax * 3) / 4, reactionMax],
         format: (v) => `${Number.isInteger(v) ? v : v.toFixed(1)}초`,
-        emptyText: emptyPeriod,
+        emptyText: shown.length === 0 ? emptyPeriod : '반응시간이 기록된 판이 아직 없어요.',
       }),
       lineChart({
         title: '빙고까지 호출 수',
@@ -6038,7 +6144,7 @@ function recordsScreen(ctx, params = {}) {
         yMax: 25,
         yTicks: [5, 10, 15, 20, 25],
         format: (v) => `${Number.isInteger(v) ? v : v.toFixed(1)}번`,
-        emptyText: '목표 1줄로 빙고를 만든 판이 아직 없어요.',
+        emptyText: shown.length === 0 ? emptyPeriod : '목표 1줄로 빙고를 만든 판이 아직 없어요.',
       }),
     ];
 
@@ -6067,16 +6173,21 @@ function recordsScreen(ctx, params = {}) {
                   onClick: async () => {
                     const unlocking = ctx.audio.unlock();
                     await ctx.waitAudio(unlocking);
+                    if (destroyed) return;
                     ctx.audio.playChord(chordVoicing(w.id));
                   },
-                }, h('span', { 'aria-hidden': 'true' }, '▶'), chord.label),
+                }, chord.label),
                 h('div', { class: 'weak__meter', 'aria-hidden': 'true' },
                   h('div', { class: 'weak__fill', style: { width: `${Math.round(w.accuracy * 100)}%` } })),
                 h('span', { class: 'weak__value' }, `${percentText(w.accuracy)}`, h('small', null, ` ${w.called}번 중 ${w.correct}번`)));
             })),
           ]));
     // 화면에 붙은 뒤 너비에 맞춰 다시 그린다
-    setTimeout(() => charts.forEach((c) => c.redraw()), 0);
+    activeCharts = charts;
+    chartTimer = setTimeout(() => {
+      chartTimer = null;
+      if (!destroyed) activeCharts.forEach((c) => c.redraw());
+    }, 0);
   }
 
   function openExport() {
@@ -6090,7 +6201,7 @@ function recordsScreen(ctx, params = {}) {
       title: '기록 내보내기',
       wide: true,
       body: [
-        h('p', null, `기록 ${all.length}판과 설정을 파일 하나로 저장해요. 다른 기기에서 "가져오기"로 합칠 수 있어요.`),
+        h('p', null, `기록 ${all.length}판과 설정을 파일 하나로 저장해요. 다른 기기에서 "가져오기"로 기록을 합칠 수 있어요.`),
         field,
         note,
       ],
@@ -6140,7 +6251,7 @@ function recordsScreen(ctx, params = {}) {
       title: '기록 가져오기',
       wide: true,
       body: [
-        h('p', null, '이 앱에서 내보낸 파일을 고르거나 내용을 붙여 넣어 주세요. 이미 있는 판은 건너뛰고 새 판만 합쳐요.'),
+        h('p', null, '이 앱에서 내보낸 파일을 고르거나 내용을 붙여 넣어 주세요. 현재 설정은 그대로 두고, 이미 있는 판은 건너뛰며 새 기록만 합쳐요.'),
         h('label', { class: 'field__label', for: 'import-file' }, '파일 고르기'),
         fileInput,
         h('label', { class: 'field__label', for: 'import-text' }, '또는 내용 붙여넣기'),
@@ -6225,7 +6336,14 @@ function recordsScreen(ctx, params = {}) {
 
   render();
 
-  return { el };
+  return {
+    el,
+    destroy() {
+      destroyed = true;
+      cleanupCharts();
+      ctx.audio.stopAll();
+    },
+  };
 }
 
 return { recordsScreen };
@@ -6263,7 +6381,7 @@ function progressionFigure() {
     ], '✕ 줄만 완성. 5칸을 다 채워도 ii → V → I 순서가 없으면 빙고가 아니에요.', false));
 }
 
-function sceneSound(ctx, note) {
+function sceneSound(ctx, note, isActive) {
   return {
     title: '먼저 소리를 확인해요',
     body: [
@@ -6275,6 +6393,7 @@ function sceneSound(ctx, note) {
           const unlocking = ctx.audio.unlock();
           note.textContent = '소리 준비 중…';
           await ctx.waitAudio(unlocking);
+          if (!isActive()) return;
           if (ctx.audio.status === 'unavailable') {
             note.textContent = '이 브라우저에서는 소리를 낼 수 없어요.';
             return;
@@ -6287,7 +6406,7 @@ function sceneSound(ctx, note) {
   };
 }
 
-function sceneCall(ctx, note) {
+function sceneCall(ctx, note, isActive) {
   return {
     title: '듣고, 맞는 칸 하나를 눌러요',
     body: [
@@ -6302,6 +6421,7 @@ function sceneCall(ctx, note) {
         onClick: async () => {
           const unlocking = ctx.audio.unlock();
           await ctx.waitAudio(unlocking);
+          if (!isActive()) return;
           ctx.audio.playCall(chordVoicing('Dm7'), { reference: true });
           note.textContent = '기준음 도 다음에 Dm7이 울렸어요.';
         },
@@ -6310,7 +6430,7 @@ function sceneCall(ctx, note) {
   };
 }
 
-function sceneProgression(ctx, note) {
+function sceneProgression(ctx, note, isActive) {
   return {
     title: '2단계부터는 진행이 있어야 빙고',
     body: [
@@ -6322,6 +6442,7 @@ function sceneProgression(ctx, note) {
         onClick: async () => {
           const unlocking = ctx.audio.unlock();
           await ctx.waitAudio(unlocking);
+          if (!isActive()) return;
           ctx.audio.playProgression(['Dm7', 'G7', 'Cmaj7'].map(chordVoicing));
           note.textContent = 'Dm7 → G7 → Cmaj7 진행이에요.';
         },
@@ -6356,7 +6477,9 @@ function showGuide(ctx, { scenes, onDone = null, lastLabel = null }) {
   }
 
   function render() {
-    const scene = SCENES[scenes[index]](ctx, note);
+    const sceneIndex = index;
+    const isActive = () => !finished && index === sceneIndex && dialog.el.isConnected;
+    const scene = SCENES[scenes[index]](ctx, note, isActive);
     note.textContent = '';
     title.textContent = scene.title;
     replace(content, scene.body);
@@ -6525,6 +6648,7 @@ function createApp({ root, storage = createStorage(), audio = null, timers = def
   const ui = createUi(root);
   let current = null;
   let currentName = '';
+  let navId = 0;
 
   const ctx = {
     app: APP,
@@ -6561,6 +6685,7 @@ function createApp({ root, storage = createStorage(), audio = null, timers = def
     go(name, params = {}) {
       const make = SCREENS[name];
       if (!make) throw new Error(`모르는 화면: ${name}`);
+      navId += 1;
       if (current && current.destroy) current.destroy();
       ui.closeAllModals();
       clear(root);
@@ -6586,16 +6711,28 @@ function createApp({ root, storage = createStorage(), audio = null, timers = def
      */
     async waitAudio(unlocking = null, onWaiting = null) {
       if (unlocking) {
+        let raceTimer = null;
         // 소리 켜기가 끝나지 않는 환경에서도 멈추지 않도록 2초만 기다린다
-        await Promise.race([unlocking, new Promise((resolve) => setTimeout(resolve, 2000))]);
+        try {
+          await Promise.race([
+            Promise.resolve(unlocking).catch(() => false),
+            new Promise((resolve) => {
+              raceTimer = setTimeout(resolve, 2000);
+            }),
+          ]);
+        } finally {
+          if (raceTimer !== null) clearTimeout(raceTimer);
+        }
       }
       if (theAudio.ready) return;
       if (onWaiting) onWaiting();
       await new Promise((resolve) => {
         let done = false;
+        let tickTimer = null;
         const finish = () => {
           if (done) return;
           done = true;
+          if (tickTimer !== null) clearTimeout(tickTimer);
           stop();
           resolve();
         };
@@ -6606,9 +6743,9 @@ function createApp({ root, storage = createStorage(), audio = null, timers = def
         const tick = () => {
           if (done) return;
           if (theAudio.ready) finish();
-          else setTimeout(tick, 250);
+          else tickTimer = setTimeout(tick, 250);
         };
-        setTimeout(tick, 250);
+        tickTimer = setTimeout(tick, 250);
       });
     },
 
@@ -6617,6 +6754,7 @@ function createApp({ root, storage = createStorage(), audio = null, timers = def
      * @param {{onWaiting?: function}} [options] 소리를 준비하느라 기다릴 때 부른다
      */
     async startGame({ onWaiting = null } = {}) {
+      const token = navId;
       const settings = ctx.settings;
       const config = {
         stage: settings.stage,
@@ -6636,10 +6774,12 @@ function createApp({ root, storage = createStorage(), audio = null, timers = def
         await new Promise((resolve) => {
           showGuide(ctx, { scenes: ['progression'], onDone: resolve });
         });
+        if (navId !== token) return;
         ctx.updateSettings({ seen: { ...ctx.settings.seen, progressionRule: true } });
       }
 
       await ctx.waitAudio(unlocking, onWaiting);
+      if (navId !== token) return;
       ctx.go('game', { config });
     },
   };

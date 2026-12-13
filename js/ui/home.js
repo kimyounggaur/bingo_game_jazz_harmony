@@ -27,6 +27,7 @@ export function settingsSummary(settings) {
 
 export function homeScreen(ctx) {
   let starting = false;
+  let destroyed = false;
   const summary = h('p', { class: 'home__summary' });
   const startButton = h('button', { type: 'button', class: 'btn btn--primary btn--xl', onClick: start }, '바로 시작');
   const audioNote = h('p', { class: 'notice', hidden: true });
@@ -98,6 +99,7 @@ export function homeScreen(ctx) {
     const unlocking = ctx.audio.unlock();
     soundNote.textContent = '소리 준비 중…';
     await ctx.waitAudio(unlocking);
+    if (destroyed) return;
     if (ctx.audio.status === 'unavailable') {
       soundNote.textContent = '이 브라우저에서는 소리를 낼 수 없어요.';
       return;
@@ -200,7 +202,9 @@ export function homeScreen(ctx) {
   return {
     el,
     destroy() {
+      destroyed = true;
       stopAudio();
+      ctx.audio.stopAll();
     },
   };
 }

@@ -279,6 +279,7 @@ export class GameRunner {
     this.state = 'idle'; // idle | calling | answering | resolving | paused | ended | quit
     this.pausePending = false;
     this.resumeMode = null;
+    this.resolvingResult = null;
     this.timer = null;
     this.extraTimer = null;
     this.answerStartedAt = 0;
@@ -331,6 +332,7 @@ export class GameRunner {
     this.#clearTimers();
     this.audio.stopAll();
     this.state = 'resolving';
+    this.resolvingResult = result;
     this.emit('resolved', result);
 
     let wait = result.outcome === 'correct' ? this.timing.feedbackCorrectMs : this.timing.feedbackWrongMs;
@@ -352,16 +354,17 @@ export class GameRunner {
 
   #afterResolve(result) {
     this.timer = null;
-    if (result.ended) {
-      this.state = 'ended';
-      this.emit('ended', { outcome: result.ended, record: this.match.summary(new Date(this.now())) });
-      return;
-    }
     if (this.pausePending) {
       this.pausePending = false;
       this.state = 'paused';
-      this.resumeMode = 'next';
-      this.emit('paused', { pending: false });
+      this.resumeMode = result.ended ? 'ended' : 'next';
+      this.emit('paused', { pending: false, resumeMode: this.resumeMode });
+      return;
+    }
+    this.resolvingResult = null;
+    if (result.ended) {
+      this.state = 'ended';
+      this.emit('ended', { outcome: result.ended, record: this.match.summary(new Date(this.now())) });
       return;
     }
     this.#call(false);
@@ -378,12 +381,18 @@ export class GameRunner {
       this.match.excludeReaction();
       this.state = 'paused';
       this.resumeMode = 'replay';
-      this.emit('paused', { pending: false });
+      this.emit('paused', { pending: false, resumeMode: 'replay' });
       return true;
     }
     if (this.state === 'resolving') {
+      if (this.extraTimer !== null) {
+        this.timers.clear(this.extraTimer);
+        this.extraTimer = null;
+      }
+      this.audio.stopAll();
       this.pausePending = true;
-      this.emit('paused', { pending: true });
+      const resumeMode = this.resolvingResult && this.resolvingResult.ended ? 'ended' : 'next';
+      this.emit('paused', { pending: true, resumeMode });
       return true;
     }
     return false;
@@ -396,11 +405,21 @@ export class GameRunner {
   resume() {
     if (this.pausePending) {
       this.pausePending = false;
+      const result = this.resolvingResult;
+      this.#clearTimers();
+      this.#afterResolve(result);
       return true;
     }
     if (this.state !== 'paused') return false;
     const mode = this.resumeMode;
+    const result = this.resolvingResult;
     this.resumeMode = null;
+    this.resolvingResult = null;
+    if (mode === 'ended' && result) {
+      this.state = 'ended';
+      this.emit('ended', { outcome: result.ended, record: this.match.summary(new Date(this.now())) });
+      return true;
+    }
     this.#call(mode === 'replay');
     return true;
   }
@@ -409,6 +428,9 @@ export class GameRunner {
   quit() {
     this.#clearTimers();
     this.audio.stopAll();
+    this.pausePending = false;
+    this.resolvingResult = null;
+    this.resumeMode = null;
     this.state = 'quit';
   }
 

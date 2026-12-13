@@ -100,6 +100,7 @@ export function createUi(root) {
     function close() {
       if (closed) return;
       closed = true;
+      document.removeEventListener('keydown', onDocKey, true);
       backdrop.remove();
       const idx = open.indexOf(api);
       if (idx >= 0) open.splice(idx, 1);
@@ -111,6 +112,36 @@ export function createUi(root) {
       if (!dismissible) return;
       close();
       if (onDismiss) onDismiss();
+    }
+
+    function onDocKey(e) {
+      if (open[open.length - 1] !== api) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        dismiss();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = [...dialog.querySelectorAll(FOCUSABLE)];
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!dialog.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
 
     const buttons = actions.map((action) => h('button', {
@@ -138,34 +169,12 @@ export function createUi(root) {
       onMousedown: (e) => {
         if (e.target === backdrop) dismiss();
       },
-      onKeydown: (e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          dismiss();
-          return;
-        }
-        if (e.key !== 'Tab') return;
-        const items = [...dialog.querySelectorAll(FOCUSABLE)];
-        if (items.length === 0) {
-          e.preventDefault();
-          return;
-        }
-        const first = items[0];
-        const last = items[items.length - 1];
-        if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      },
     }, dialog);
 
     const api = { el: dialog, close };
     open.push(api);
     root.setAttribute('inert', '');
+    document.addEventListener('keydown', onDocKey, true);
     document.body.appendChild(backdrop);
     const target = dialog.querySelector('[data-autofocus]') || dialog.querySelector('.modal__title');
     if (target) target.focus();

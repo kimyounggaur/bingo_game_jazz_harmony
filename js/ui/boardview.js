@@ -41,7 +41,7 @@ export function createBoardView({ board, variant = 'main', showNames = true, onP
     const [root, suffix] = splitLabel(CHORDS[board[i]].label);
     const inner = [
       showNames
-        ? h('span', { class: (root + suffix).length >= 7 ? 'cell__name cell__name--long' : 'cell__name' }, h('span', { class: 'cell__root' }, root), h('span', { class: 'cell__suffix' }, suffix))
+        ? h('span', { class: (root + suffix).length >= 5 ? 'cell__name cell__name--long' : 'cell__name' }, h('span', { class: 'cell__root' }, root), h('span', { class: 'cell__suffix' }, suffix))
         : null,
       h('span', { class: 'cell__check', 'aria-hidden': 'true' }, '✓'),
       h('span', { class: 'cell__order', 'aria-hidden': 'true' }),

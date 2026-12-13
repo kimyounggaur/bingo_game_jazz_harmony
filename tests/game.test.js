@@ -304,18 +304,91 @@ test('GameRunner: 응답 중 일시정지하면 타이머가 멈추고, 재개�
 });
 
 test('GameRunner: 처리 중 일시정지는 처리가 끝난 뒤 멈춘다', () => {
+  const { match, clock, events, runner } = makeRunner({}, 6);
+  runner.start();
+  clock.advance(CALL_MS);
+  runner.press(match.candidates()[0]);
+  assert.equal(runner.pause(), true);
+  assert.equal(runner.isPaused, true);
+  const pendingPause = events.findLast((e) => e.type === 'paused');
+  assert.deepEqual(pendingPause.data, { pending: true, resumeMode: 'next' });
+  clock.advance(5000);
+  assert.equal(runner.state, 'paused');
+  assert.equal(match.callNumber, 1);
+  assert.deepEqual(events.findLast((e) => e.type === 'paused').data, { pending: false, resumeMode: 'next' });
+  runner.resume();
+  assert.equal(runner.state, 'calling');
+  assert.equal(match.callNumber, 2);
+});
+
+test('GameRunner: 처리 중(빙고 진행 재생 대기) 일시정지하면 진행 소리를 취소한다', () => {
+  const { match, clock, audio, events, runner } = makeRunner({ stage: 2, keys: ['C', 'F', 'Bb'], cpuLevel: 'easy', targetLines: 2, timeLimitSec: 0 }, 1);
+  runner.start();
+  for (;;) {
+    if (runner.state === 'answering') {
+      runner.press(match.candidates()[0]);
+      if (match.myBingoAtCall.length > 0) break;
+    } else {
+      clock.advance(100);
+    }
+  }
+  assert.equal(runner.state, 'resolving');
+  assert.equal(match.ended, null);
+  const stopBefore = audio.calls.filter((c) => c[0] === 'stop').length;
+  assert.equal(runner.pause(), true);
+  assert.equal(audio.calls.filter((c) => c[0] === 'stop').length, stopBefore + 1);
+  clock.advance(10000);
+  assert.equal(runner.state, 'paused');
+  assert.equal(events.some((e) => e.type === 'bingo'), false, '일시정지 중에는 빙고 진행 소리가 나면 안 된다');
+  assert.equal(audio.calls.some((c) => c[0] === 'progression'), false);
+  runner.resume();
+  assert.equal(runner.state, 'calling');
+});
+
+test('GameRunner: 처리 중 일시정지 상태에서 타이머가 끝나기 전에 재개하면 바로 다음으로 넘어간다', () => {
   const { match, clock, runner } = makeRunner({}, 6);
   runner.start();
   clock.advance(CALL_MS);
   runner.press(match.candidates()[0]);
   assert.equal(runner.pause(), true);
   assert.equal(runner.isPaused, true);
-  clock.advance(5000);
-  assert.equal(runner.state, 'paused');
-  assert.equal(match.callNumber, 1);
-  runner.resume();
+  assert.equal(runner.resume(), true);
+  assert.equal(runner.isPaused, false);
   assert.equal(runner.state, 'calling');
   assert.equal(match.callNumber, 2);
+});
+
+test('GameRunner: 마지막 호출 처리 중 일시정지하면 재개 전까지 끝나지 않고, 그만두면 기록을 내지 않는다', () => {
+  const runUntilFinalResolve = (seed) => {
+    const ctx = makeRunner({ stage: 1, keys: ['C', 'F'], cpuLevel: 'easy', targetLines: 1, timeLimitSec: 0 }, seed);
+    ctx.runner.start();
+    while (!ctx.match.ended) {
+      if (ctx.runner.state === 'answering') ctx.runner.press(ctx.match.candidates()[0]);
+      else ctx.clock.advance(100);
+    }
+    assert.equal(ctx.runner.state, 'resolving');
+    return ctx;
+  };
+
+  // 1) 일시정지 후 재개하면 그때 ended가 발생한다
+  const a = runUntilFinalResolve(1);
+  assert.equal(a.runner.pause(), true);
+  assert.deepEqual(a.events.findLast((e) => e.type === 'paused').data, { pending: true, resumeMode: 'ended' });
+  a.clock.advance(10000);
+  assert.equal(a.runner.state, 'paused');
+  assert.equal(a.events.some((e) => e.type === 'ended'), false);
+  assert.equal(a.runner.resume(), true);
+  assert.equal(a.runner.state, 'ended');
+  assert.equal(a.events.some((e) => e.type === 'ended'), true);
+
+  // 2) 일시정지 상태에서 그만두면 ended가 발생하지 않는다
+  const b = runUntilFinalResolve(1);
+  assert.equal(b.runner.pause(), true);
+  b.clock.advance(10000);
+  b.runner.quit();
+  b.clock.advance(10000);
+  assert.equal(b.runner.state, 'quit');
+  assert.equal(b.events.some((e) => e.type === 'ended'), false);
 });
 
 test('GameRunner: 그만두면 타이머가 모두 사라지고 기록을 내지 않는다', () => {

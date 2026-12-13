@@ -57,10 +57,12 @@ function fakeTone(clock, load = 'ok') {
     constructor(options) {
       super();
       this.options = options;
-      this.loaded = false;
+      this.loaded = Object.values(options.urls).every((v) => typeof v !== 'string');
       log.push(['sampler', Object.keys(options.urls), options.baseUrl]);
-      if (load === 'ok') queueMicrotask(() => { this.loaded = true; options.onload?.(); });
-      if (load === 'error') queueMicrotask(() => options.onerror?.(new Error('404')));
+      if (!this.loaded) {
+        if (load === 'ok') queueMicrotask(() => { this.loaded = true; options.onload?.(); });
+        if (load === 'error') queueMicrotask(() => options.onerror?.(new Error('404')));
+      }
     }
     triggerAttack(notes, time, velocity) { log.push(['attack', 'piano', notes, clock.now, velocity]); }
     triggerRelease(notes) { log.push(['release', 'piano', notes, clock.now]); }
@@ -131,14 +133,28 @@ test('준비: 샘플을 불러오면 피아노, 실패하면 합성음으로 바
 test('준비: 샘플이 너무 늦으면 합성음으로 먼저 시작한다', async () => {
   const clock = fakeClock();
   const tone = fakeTone(clock, 'never');
+  let samplerRef = null;
+  const OrigSampler = tone.Sampler;
+  tone.Sampler = class extends OrigSampler {
+    constructor(options) {
+      super(options);
+      samplerRef = this;
+    }
+  };
   const audio = createAudio({ tone, embedded: null, timers: clock.timers, loadTimeoutMs: 5000 });
   audio.prepare();
   clock.advance(4999);
   assert.equal(audio.status, 'loading');
+  assert.equal(audio.loadError, null);
   clock.advance(1);
   assert.equal(audio.status, 'synth');
+  assert.ok(audio.loadError, '시간 초과 시 loadError를 기록해야 한다');
   audio.playReference();
   assert.equal(attacks(tone)[0][1], 'synth');
+  samplerRef.loaded = true;
+  samplerRef.options.onload();
+  assert.equal(audio.status, 'piano');
+  assert.equal(audio.loadError, null);
 });
 
 test('한 파일 버전: 파일 안에 담긴 샘플을 풀어서 쓴다', async () => {
@@ -151,6 +167,11 @@ test('한 파일 버전: 파일 안에 담긴 샘플을 풀어서 쓴다', async
   await tick();
   assert.equal(tone.log[0][0], 'sampler');
   assert.deepEqual(tone.log[0][1], SAMPLE_NOTES);
+  assert.equal(audio.status, 'piano');
+  assert.equal(audio.ready, true);
+  assert.equal(audio.loadError, null);
+  audio.playReference();
+  assert.equal(attacks(tone)[0][1], 'piano');
 });
 
 test('소리 켜기는 Tone.start()를 부른다', async () => {

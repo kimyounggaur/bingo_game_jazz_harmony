@@ -28,7 +28,7 @@ export function progressionFigure() {
     ], '✕ 줄만 완성. 5칸을 다 채워도 ii → V → I 순서가 없으면 빙고가 아니에요.', false));
 }
 
-function sceneSound(ctx, note) {
+function sceneSound(ctx, note, isActive) {
   return {
     title: '먼저 소리를 확인해요',
     body: [
@@ -40,6 +40,7 @@ function sceneSound(ctx, note) {
           const unlocking = ctx.audio.unlock();
           note.textContent = '소리 준비 중…';
           await ctx.waitAudio(unlocking);
+          if (!isActive()) return;
           if (ctx.audio.status === 'unavailable') {
             note.textContent = '이 브라우저에서는 소리를 낼 수 없어요.';
             return;
@@ -52,7 +53,7 @@ function sceneSound(ctx, note) {
   };
 }
 
-function sceneCall(ctx, note) {
+function sceneCall(ctx, note, isActive) {
   return {
     title: '듣고, 맞는 칸 하나를 눌러요',
     body: [
@@ -67,6 +68,7 @@ function sceneCall(ctx, note) {
         onClick: async () => {
           const unlocking = ctx.audio.unlock();
           await ctx.waitAudio(unlocking);
+          if (!isActive()) return;
           ctx.audio.playCall(chordVoicing('Dm7'), { reference: true });
           note.textContent = '기준음 도 다음에 Dm7이 울렸어요.';
         },
@@ -75,7 +77,7 @@ function sceneCall(ctx, note) {
   };
 }
 
-function sceneProgression(ctx, note) {
+function sceneProgression(ctx, note, isActive) {
   return {
     title: '2단계부터는 진행이 있어야 빙고',
     body: [
@@ -87,6 +89,7 @@ function sceneProgression(ctx, note) {
         onClick: async () => {
           const unlocking = ctx.audio.unlock();
           await ctx.waitAudio(unlocking);
+          if (!isActive()) return;
           ctx.audio.playProgression(['Dm7', 'G7', 'Cmaj7'].map(chordVoicing));
           note.textContent = 'Dm7 → G7 → Cmaj7 진행이에요.';
         },
@@ -121,7 +124,9 @@ export function showGuide(ctx, { scenes, onDone = null, lastLabel = null }) {
   }
 
   function render() {
-    const scene = SCENES[scenes[index]](ctx, note);
+    const sceneIndex = index;
+    const isActive = () => !finished && index === sceneIndex && dialog.el.isConnected;
+    const scene = SCENES[scenes[index]](ctx, note, isActive);
     note.textContent = '';
     title.textContent = scene.title;
     replace(content, scene.body);

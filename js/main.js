@@ -41,6 +41,7 @@ export function createApp({ root, storage = createStorage(), audio = null, timer
   const ui = createUi(root);
   let current = null;
   let currentName = '';
+  let navId = 0;
 
   const ctx = {
     app: APP,
@@ -77,6 +78,7 @@ export function createApp({ root, storage = createStorage(), audio = null, timer
     go(name, params = {}) {
       const make = SCREENS[name];
       if (!make) throw new Error(`모르는 화면: ${name}`);
+      navId += 1;
       if (current && current.destroy) current.destroy();
       ui.closeAllModals();
       clear(root);
@@ -102,16 +104,28 @@ export function createApp({ root, storage = createStorage(), audio = null, timer
      */
     async waitAudio(unlocking = null, onWaiting = null) {
       if (unlocking) {
+        let raceTimer = null;
         // 소리 켜기가 끝나지 않는 환경에서도 멈추지 않도록 2초만 기다린다
-        await Promise.race([unlocking, new Promise((resolve) => setTimeout(resolve, 2000))]);
+        try {
+          await Promise.race([
+            Promise.resolve(unlocking).catch(() => false),
+            new Promise((resolve) => {
+              raceTimer = setTimeout(resolve, 2000);
+            }),
+          ]);
+        } finally {
+          if (raceTimer !== null) clearTimeout(raceTimer);
+        }
       }
       if (theAudio.ready) return;
       if (onWaiting) onWaiting();
       await new Promise((resolve) => {
         let done = false;
+        let tickTimer = null;
         const finish = () => {
           if (done) return;
           done = true;
+          if (tickTimer !== null) clearTimeout(tickTimer);
           stop();
           resolve();
         };
@@ -122,9 +136,9 @@ export function createApp({ root, storage = createStorage(), audio = null, timer
         const tick = () => {
           if (done) return;
           if (theAudio.ready) finish();
-          else setTimeout(tick, 250);
+          else tickTimer = setTimeout(tick, 250);
         };
-        setTimeout(tick, 250);
+        tickTimer = setTimeout(tick, 250);
       });
     },
 
@@ -133,6 +147,7 @@ export function createApp({ root, storage = createStorage(), audio = null, timer
      * @param {{onWaiting?: function}} [options] 소리를 준비하느라 기다릴 때 부른다
      */
     async startGame({ onWaiting = null } = {}) {
+      const token = navId;
       const settings = ctx.settings;
       const config = {
         stage: settings.stage,
@@ -152,10 +167,12 @@ export function createApp({ root, storage = createStorage(), audio = null, timer
         await new Promise((resolve) => {
           showGuide(ctx, { scenes: ['progression'], onDone: resolve });
         });
+        if (navId !== token) return;
         ctx.updateSettings({ seen: { ...ctx.settings.seen, progressionRule: true } });
       }
 
       await ctx.waitAudio(unlocking, onWaiting);
+      if (navId !== token) return;
       ctx.go('game', { config });
     },
   };

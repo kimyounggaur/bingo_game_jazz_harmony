@@ -273,6 +273,8 @@ await step('1단계: 바로 시작하면 게임 화면이 열리고 첫 호출�
   const { board } = app.currentScreen;
   assert.equal(board.cells.length, 25);
   assert.ok(board.cells.every((c) => c.getAttribute('aria-label')), '모든 칸에 읽어 줄 이름이 있어야 해요');
+  const longCells = board.cells.filter((c) => textOf($('.cell__name', c)).length >= 5);
+  assert.ok(longCells.length > 0 && longCells.every((c) => $('.cell__name', c).classList.contains('cell__name--long')), '5글자 이상 코드 칸에는 cell__name--long 이 붙어야 해요');
   assert.ok(audio.calls.includes('call'), '첫 호출 소리가 나야 해요');
   assert.ok(textOf($('.call__count')).includes('1'), '호출 번호가 1이어야 해요');
   assert.equal($$('.btn--hint').length, 4, '1단계 힌트 버튼은 4개');
@@ -357,11 +359,18 @@ await step('1단계: Esc 로 일시정지, 계속하면 같은 호출을 다시 
   assert.equal(runner.state, 'calling', '계속하면 호출을 다시 들려줘요');
 });
 
-await step('1단계: 나가기는 확인을 묻고, 계속하기를 고르면 판이 이어진다', async () => {
+await step('1단계: 나가기는 확인을 묻고, 계속하기와 Esc(본문 클릭 후)로 판이 이어진다', async () => {
   click(buttonByText('나가기'));
   assert.ok(modal() && textOf(modal()).includes('그만둘까요'));
   click(buttonByText('계속하기', modal()));
   await flush();
+  assert.equal(app.screen, 'game');
+  click(buttonByText('나가기'));
+  assert.ok(modal());
+  click($('.modal__body', modal()));
+  key(document.body, { key: 'Escape' });
+  await flush();
+  assert.equal(modal(), null, '대화 상자 본문을 누른 뒤에도 Esc 로 닫혀야 해요');
   assert.equal(app.screen, 'game');
 });
 
@@ -538,6 +547,7 @@ await step('기록: 여러 날의 기록으로 요약과 그래프 3개, 약한 
   assertCleanText('기록 화면');
   assert.ok($$('.stat').length >= 4, '요약 칸');
   assert.equal($$('.chart').length, 3, '그래프 3개');
+  assert.ok($$('.weak__play').every((b) => !textOf(b).includes('▶')), '약한 코드 버튼에는 CSS ::before 외에 중복 ▶ 문자가 없어야 해요');
   const svgs = $$('.chart__svg');
   assert.ok(svgs.length >= 2, '기록이 있으면 그래프가 그려져야 해요');
   assert.ok($$('.chart__line', svgs[0]).length === 2, '정답률 그래프에는 선이 2개');

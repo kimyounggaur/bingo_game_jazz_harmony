@@ -62,7 +62,7 @@ export function lineChart({ title, note = '', series, yMin, yMax, yTicks, format
         h('details', { class: 'chart__details' }, h('summary', null, '표로 보기'), h('div', { class: 'chart__tablewrap' }, table)),
       ]);
 
-  if (dates.length === 0) return { el, redraw() {} };
+  if (dates.length === 0) return { el, redraw() {}, destroy() {} };
 
   const t0 = toTime(dates[0]);
   const t1 = toTime(dates[dates.length - 1]);
@@ -147,7 +147,7 @@ export function lineChart({ title, note = '', series, yMin, yMax, yTicks, format
       ends.push({ s, x: x(end.date), y: y(end.value), text: format(end.value) });
     }
 
-    // 선 끝의 값. 두 선의 글자가 겹치면 위아래로 벌린다.
+    // 선 끝의 값. 두 선의 글자가 겹치면 위아래로 벌리고, 그래프 영역 안에 머물게 한다.
     ends.sort((a, b) => a.y - b.y);
     for (let i = 1; i < ends.length; i += 1) {
       if (ends[i].y - ends[i - 1].y < 15) {
@@ -155,6 +155,15 @@ export function lineChart({ title, note = '', series, yMin, yMax, yTicks, format
         ends[i - 1].y = mid - 7.5;
         ends[i].y = mid + 7.5;
       }
+    }
+    const minEndY = m.top;
+    const maxEndY = m.top + plotH - 2;
+    for (const end of ends) {
+      end.y = Math.max(minEndY, Math.min(maxEndY, end.y));
+    }
+    if (ends.length === 2 && ends[1].y - ends[0].y < 15) {
+      if (ends[0].y <= minEndY) ends[1].y = Math.min(maxEndY, minEndY + 15);
+      else if (ends[1].y >= maxEndY) ends[0].y = Math.max(minEndY, maxEndY - 15);
     }
     for (const end of ends) {
       root.appendChild(svg('text', { class: 'chart__end', x: Math.min(end.x + 9, width - 2), y: end.y + 4 }, end.text));
@@ -184,14 +193,18 @@ export function lineChart({ title, note = '', series, yMin, yMax, yTicks, format
           h('b', null, p ? format(p.value) : '-')));
       }
       tooltip.hidden = false;
+      const rect = root.getBoundingClientRect();
+      const cssWidth = rect.width || width;
+      const cssDx = (dx / width) * cssWidth;
       const tipW = tooltip.offsetWidth || 150;
-      const left = Math.min(Math.max(4, dx - tipW / 2), width - tipW - 4);
+      const left = Math.min(Math.max(4, cssDx - tipW / 2), Math.max(4, cssWidth - tipW - 4));
       tooltip.style.left = `${left}px`;
     }
 
     function nearest(clientX) {
       const rect = root.getBoundingClientRect();
-      const px = clientX - rect.left;
+      const scale = rect.width > 0 ? width / rect.width : 1;
+      const px = (clientX - rect.left) * scale;
       let best = 0;
       let bestDist = Infinity;
       dates.forEach((date, i) => {
@@ -226,20 +239,32 @@ export function lineChart({ title, note = '', series, yMin, yMax, yTicks, format
 
   // 화면에 붙은 뒤에 너비를 재서 그린다. 너비가 바뀌면 다시 그린다.
   let lastWidth = 0;
+  let ro = null;
+  let fallbackTimer = null;
   const redraw = () => {
     const width = plot.clientWidth || 0;
+    if (width === 0) return;
     if (geometry && width === lastWidth) return;
     lastWidth = width;
     draw();
   };
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => redraw()).observe(plot);
+    ro = new ResizeObserver(() => redraw());
+    ro.observe(plot);
   } else {
-    setTimeout(redraw, 0);
+    fallbackTimer = setTimeout(redraw, 0);
   }
   draw();
 
-  return { el, redraw: draw, dates };
+  return {
+    el,
+    redraw,
+    dates,
+    destroy() {
+      if (ro) ro.disconnect();
+      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    },
+  };
 }
 
 /** 세로축 최댓값을 보기 좋은 숫자로 올린다. 예: 4.3 → 5, 7.2 → 8 */

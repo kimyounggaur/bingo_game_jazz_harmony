@@ -77,7 +77,7 @@ button.cell:active {
   opacity: 0.92;
 }
 
-/* Bm7(♭5)처럼 긴 이름은 좁은 화면(폭 360px)에서도 잘리지 않게 뒤쪽을 더 작게 쓴다 */
+/* B♭maj7·Bm7♭5처럼 긴 이름은 좁은 화면(폭 360px)에서도 잘리지 않게 뒤쪽을 더 작게 쓴다 */
 .cell__name--long .cell__suffix {
   font-size: 0.68em;
   letter-spacing: -0.04em;
@@ -218,7 +218,7 @@ button.cell:active {
 
 .board--compare .cell {
   border-radius: 9px;
-  font-size: clamp(11px, 3.2vw, 14px);
+  font-size: clamp(10px, 2.5vw, 13px);
 }
 
 .board--compare .cell__order {

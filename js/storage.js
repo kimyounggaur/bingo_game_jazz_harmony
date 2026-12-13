@@ -3,6 +3,7 @@
 // 나중에 계정 저장을 붙일 때는 이 모듈만 바꾸면 된다.
 
 import { CPU_LEVELS, DEFAULT_SETTINGS, STORAGE, TIME_LIMITS } from './config.js';
+import { CHORDS } from './theory.js';
 import { MODES } from './modes.js';
 
 const RESULTS = ['win', 'lose', 'draw'];
@@ -55,7 +56,7 @@ export function sanitizeRecord(raw) {
   const perChord = {};
   if (isObj(raw.perChord)) {
     for (const [id, v] of Object.entries(raw.perChord)) {
-      if (!/^[A-Za-z0-9]{1,12}$/.test(id) || !isObj(v)) continue;
+      if (!Object.hasOwn(CHORDS, id) || !isObj(v)) continue;
       if (!isInt(v.called) || !isInt(v.correct) || v.called < 1 || v.correct < 0 || v.correct > v.called) continue;
       perChord[id] = { called: v.called, correct: v.correct };
     }
@@ -246,7 +247,9 @@ export function createStorage(backend = defaultBackend()) {
     const fresh = incoming.filter((r) => !known.has(r.id));
     const saved = saveRecords([...current, ...fresh]);
     if (!saved.ok) return { ok: false, message: '기록을 저장하지 못했어요. 저장 공간을 확인해 주세요.' };
-    return { ok: true, added: fresh.length, skipped: list.length - fresh.length, total: saved.records.length };
+    const keptIds = new Set(saved.records.map((r) => r.id));
+    const added = fresh.filter((r) => keptIds.has(r.id)).length;
+    return { ok: true, added, skipped: list.length - added, total: saved.records.length };
   }
 
   return {

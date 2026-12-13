@@ -24,6 +24,8 @@ export function gameScreen(ctx, { config, seed }) {
   const needsProgression = mode.rules.needsProgression;
   let destroyed = false;
   let exitIntent = false;
+  let resuming = false;
+  let lastResumeMode = 'replay';
   let pauseModal = null;
   let timerInterval = null;
   let deadline = 0;
@@ -293,12 +295,21 @@ export function gameScreen(ctx, { config, seed }) {
     }
   }
 
-  function resume() {
+  async function resume() {
+    if (resuming) return;
+    resuming = true;
     closePauseModal();
     exitIntent = false;
-    if (destroyed) return;
-    runner.resume();
-    board.focus();
+    try {
+      // iOS Safari 등에서 앱 전환 후 중단된 AudioContext를 사용자 제스처 시점에 다시 켠다
+      const unlocking = ctx.audio.unlock();
+      await ctx.waitAudio(unlocking);
+      if (destroyed || runner.state === 'quit' || runner.state === 'ended' || exitIntent) return;
+      runner.resume();
+      board.focus();
+    } finally {
+      resuming = false;
+    }
   }
 
   function leave() {
@@ -307,8 +318,14 @@ export function gameScreen(ctx, { config, seed }) {
     ctx.go('home');
   }
 
-  function onPaused() {
+  function onPaused({ resumeMode } = {}) {
+    if (resumeMode) lastResumeMode = resumeMode;
     stopTimerUi();
+    clearSounding();
+    if (noteTimer !== null) {
+      clearTimeout(noteTimer);
+      noteTimer = null;
+    }
     setStatus('일시정지');
     setHintsEnabled(false);
     board.setEnabled(false);
@@ -324,9 +341,14 @@ export function gameScreen(ctx, { config, seed }) {
         ],
       });
     } else {
+      const msg = lastResumeMode === 'replay'
+        ? '계속하면 지금 호출을 처음부터 다시 들려드려요.'
+        : lastResumeMode === 'ended'
+          ? '계속하면 이번 판 결과를 확인해요.'
+          : '계속하면 다음 호출로 이어가요.';
       pauseModal = ctx.ui.modal({
         title: '일시정지',
-        body: h('p', null, '계속하면 지금 호출을 처음부터 다시 들려드려요.'),
+        body: h('p', null, msg),
         onDismiss: resume,
         actions: [
           { label: '계속하기', kind: 'primary', onClick: resume, focus: true },
@@ -349,7 +371,7 @@ export function gameScreen(ctx, { config, seed }) {
     exitIntent = true;
     if (runner.isPaused) {
       closePauseModal();
-      onPaused();
+      onPaused({ resumeMode: lastResumeMode });
     } else if (!runner.pause()) {
       exitIntent = false;
       leave();
@@ -367,12 +389,16 @@ export function gameScreen(ctx, { config, seed }) {
   }
 
   function useHint(type) {
+    if (runner.state === 'answering' && (type === 'replay' || type === 'reference' || type === 'arp' || type === 'noTension')) {
+      ctx.audio.unlock();
+    }
     const out = runner.hint(type);
     if (out && (type === 'replay' || type === 'reference' || type === 'arp' || type === 'noTension')) board.focus();
     return out;
   }
 
   function onKey(e) {
+    if (e.repeat) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = e.target && e.target.tagName ? e.target.tagName : '';
     const onBoard = Boolean(e.target && e.target.closest && e.target.closest('.board'));
@@ -380,11 +406,11 @@ export function gameScreen(ctx, { config, seed }) {
       // 판 밖의 버튼에서는 스페이스가 그 버튼을 누르는 본래 동작을 한다
       if (!onBoard && (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'A')) return;
       e.preventDefault();
-      runner.hint('replay');
+      useHint('replay');
     } else if (e.code === 'KeyR' || e.key === 'r' || e.key === 'R') {
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       e.preventDefault();
-      runner.hint('reference');
+      useHint('reference');
     } else if (e.key === 'Escape') {
       e.preventDefault();
       requestPause();

@@ -55,7 +55,6 @@ export function createAudio({
   let loadError = null;
   let loadTimer = null;
   const pending = new Set(); // 예약한 타이머
-  let sounding = []; // 지금 울리는 음들: { inst, names }
 
   function setStatus(next) {
     if (status === next) return;
@@ -93,6 +92,7 @@ export function createAudio({
 
   function onSamplerReady() {
     clearLoadTimer();
+    loadError = null;
     if (status === 'loading' || status === 'synth') setStatus('piano');
   }
 
@@ -104,12 +104,14 @@ export function createAudio({
 
   async function loadEmbedded() {
     const ctx = Tone.getContext();
-    const urls = {};
-    for (const note of SAMPLE_NOTES) {
-      const data = embedded[note];
-      if (!data) throw new Error(`embedded sample missing: ${note}`);
-      urls[note] = await ctx.decodeAudioData(base64ToArrayBuffer(data));
-    }
+    const entries = await Promise.all(
+      SAMPLE_NOTES.map(async (note) => {
+        const data = embedded[note];
+        if (!data) throw new Error(`embedded sample missing: ${note}`);
+        return [note, await ctx.decodeAudioData(base64ToArrayBuffer(data))];
+      }),
+    );
+    const urls = Object.fromEntries(entries);
     sampler = new Tone.Sampler({ urls, release: 0.9 });
     sampler.volume.value = -3;
     sampler.connect(getOutput());
@@ -143,7 +145,10 @@ export function createAudio({
     // 너무 오래 걸리면 합성음으로 먼저 시작한다. 샘플이 뒤늦게 오면 피아노로 바꾼다.
     loadTimer = timers.set(() => {
       loadTimer = null;
-      if (status === 'loading') setStatus('synth');
+      if (status === 'loading') {
+        loadError = new Error('sample load timeout');
+        setStatus('synth');
+      }
     }, loadTimeoutMs);
   }
 
@@ -198,14 +203,11 @@ export function createAudio({
     } catch {
       return null;
     }
-    const voice = { inst, names };
-    sounding.push(voice);
-    return voice;
+    return { inst, names };
   }
 
   function release(voice) {
     if (!voice) return;
-    sounding = sounding.filter((v) => v !== voice);
     try {
       voice.inst.triggerRelease(voice.names, Tone.now());
     } catch { /* 이미 끝난 소리 */ }
@@ -215,7 +217,6 @@ export function createAudio({
   function stopAll() {
     for (const id of pending) timers.clear(id);
     pending.clear();
-    sounding = [];
     if (!Tone) return;
     for (const inst of [sampler, synth]) {
       if (!inst) continue;

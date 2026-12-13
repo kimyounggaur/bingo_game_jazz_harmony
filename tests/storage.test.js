@@ -91,9 +91,20 @@ test('모양이 틀린 기록은 버리고 나머지는 살린다', () => {
   assert.equal(sanitizeRecord({ ...good, stage: 4 }), null);
   assert.equal(sanitizeRecord({ ...good, result: 'unknown' }), null);
   assert.equal(sanitizeRecord([]), null);
-  // 이상한 코드 이름은 perChord에서만 뺀다
-  const withOdd = sanitizeRecord({ ...good, perChord: { ...good.perChord, '<script>': { called: 1, correct: 1 }, Dm7: { called: 2, correct: 5 } } });
+  // 이상하거나 등록되지 않은 코드 이름은 perChord에서만 뺀다
+  const withOdd = sanitizeRecord({
+    ...good,
+    perChord: {
+      ...good.perChord,
+      '<script>': { called: 1, correct: 1 },
+      UnknownChord: { called: 6, correct: 1 },
+      Am9: { called: 5, correct: 2 },
+      Dm7: { called: 2, correct: 5 },
+    },
+  });
   assert.equal(Object.hasOwn(withOdd.perChord, '<script>'), false);
+  assert.equal(Object.hasOwn(withOdd.perChord, 'UnknownChord'), false);
+  assert.equal(Object.hasOwn(withOdd.perChord, 'Am9'), false);
 });
 
 test('기록은 최근 1,000판까지만 남긴다', () => {
@@ -112,6 +123,36 @@ test('기록은 최근 1,000판까지만 남긴다', () => {
   const after = storage.addRecord(many[1000]);
   assert.equal(after.records.length, 1000);
   assert.equal(after.records[0].id, 'rec-0001');
+});
+
+test('가져오기: 1,000판 한도로 오래된 기록이 밀려나면 실제 남긴 수만 added로 보고한다', () => {
+  const base = playedRecord(10, new Date(2026, 0, 1, 0, 0, 0));
+  const storage = createStorage(fakeLocalStorage());
+  const existing = [];
+  for (let i = 0; i < 1000; i += 1) {
+    const d = new Date(Date.UTC(2026, 0, 2, 0, i, 0));
+    existing.push({ ...base, id: `keep-${String(i).padStart(4, '0')}`, playedAt: d.toISOString().replace('.000Z', '+00:00') });
+  }
+  storage.saveRecords(existing);
+
+  // 기존 1,000판보다 모두 오래된 기록만 가져오기 → 실제로 남는 판이 없으므로 added = 0
+  const older = [0, 1, 2].map((i) => ({
+    ...base,
+    id: `old-${i}`,
+    playedAt: new Date(Date.UTC(2026, 0, 1, 0, i, 0)).toISOString().replace('.000Z', '+00:00'),
+  }));
+  const resOld = storage.importText(JSON.stringify({ schemaVersion: 1, records: older }));
+  assert.deepEqual(resOld, { ok: true, added: 0, skipped: 3, total: 1000 });
+
+  // 오래된 1판 + 최신 2판 가져오기 → 최신 2판만 살아남아 added = 2, skipped = 1
+  const mixed = [
+    { ...base, id: 'old-extra', playedAt: new Date(Date.UTC(2026, 0, 1, 1, 0, 0)).toISOString().replace('.000Z', '+00:00') },
+    { ...base, id: 'new-1', playedAt: new Date(Date.UTC(2026, 0, 5, 0, 0, 0)).toISOString().replace('.000Z', '+00:00') },
+    { ...base, id: 'new-2', playedAt: new Date(Date.UTC(2026, 0, 5, 0, 1, 0)).toISOString().replace('.000Z', '+00:00') },
+  ];
+  const resMixed = storage.importText(JSON.stringify({ schemaVersion: 1, records: mixed }));
+  assert.deepEqual(resMixed, { ok: true, added: 2, skipped: 1, total: 1000 });
+  assert.equal(storage.loadRecords().at(-1).id, 'new-2');
 });
 
 test('내보낸 글을 지운 뒤 가져오면 되살아난다. 두 번 가져와도 겹치지 않는다', () => {

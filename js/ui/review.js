@@ -27,12 +27,14 @@ export function reviewScreen(ctx) {
   const misses = match.log.filter((e) => e.outcome !== 'correct');
   const groups = hasProgressions ? match.progressions('my') : [];
   let tab = 'wrong';
+  let destroyed = false;
   const panel = h('div', { class: 'review__panel', role: 'tabpanel', id: 'review-panel', tabindex: '0' });
   const playNote = h('p', { class: 'review__playing', role: 'status' });
 
   async function play(fn) {
     const unlocking = ctx.audio.unlock();
     await ctx.waitAudio(unlocking);
+    if (destroyed) return;
     fn();
   }
 
@@ -178,6 +180,7 @@ export function reviewScreen(ctx) {
   return {
     el,
     destroy() {
+      destroyed = true;
       ctx.audio.stopAll();
     },
   };
