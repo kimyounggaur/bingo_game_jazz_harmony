@@ -1,0 +1,16 @@
+{
+  "name": "jazz-bingo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "재즈 화성 빙고 웹앱 (가칭 투파이브 빙고). 빌드 과정 없는 HTML/CSS/JS.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "simulate": "node tools/simulate.mjs",
+    "standalone": "node tools/build-standalone.mjs",
+    "ui-check": "node tools/ui-check.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}

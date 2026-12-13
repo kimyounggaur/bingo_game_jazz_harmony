@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>투파이브 빙고 (가칭)</title>
+<meta name="claude:search" content="재즈 화성 빙고 웹앱. 코드 소리를 듣고 5x5 판에서 그 코드를 찾아 줄을 완성하는 혼자 하는 청음 연습 게임이다. 1단계 코드 빙고, 2단계 ii-V-I 진행 빙고, 3단계 텐션과 대리 코드 응용 빙고가 있고 컴퓨터와 겨루며 기록과 성장 그래프, 복습 화면이 있다.">
+<meta name="description" content="코드 소리를 듣고 판에서 찾아 줄을 완성하는 재즈 화성 청음 빙고">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5efe3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#13161d" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/board.css">
+<link rel="stylesheet" href="css/screens.css">
+</head>
+<body>
+<div id="app">
+  <p class="boot-note" id="boot-note">불러오는 중…</p>
+</div>
+<noscript>
+  <p class="boot-error">이 앱은 자바스크립트를 켜야 쓸 수 있어요.</p>
+</noscript>
+<script src="js/vendor/Tone.js"></script>
+<script type="module" src="js/main.js"></script>
+<!-- fallback:start -->
+<script>
+  // 폴더 버전을 파일로 바로 열면(file://) 브라우저가 앱 코드를 막는다. 그때 방법을 알려 준다.
+  setTimeout(function () {
+    if (document.documentElement.dataset.booted === '1') return;
+    var note = document.getElementById('boot-note');
+    if (!note) return;
+    note.className = 'boot-error';
+    note.textContent = location.protocol === 'file:'
+      ? '이 폴더 버전은 파일을 바로 열면 동작하지 않아요. 한 파일 버전(jazz-bingo-standalone.html)을 열거나, 이 폴더를 웹 서버로 열어 주세요. 방법은 README.md에 있어요.'
+      : '앱을 불러오지 못했어요. 새로 고침해 주세요.';
+  }, 3000);
+</script>
+<!-- fallback:end -->
+</body>
+</html>

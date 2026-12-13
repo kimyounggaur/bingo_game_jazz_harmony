@@ -1,0 +1,16 @@
+피아노 샘플 출처와 라이선스
+
+이 폴더의 MP3 파일 12개(C3, D#3, F#3, A3, C4, D#4, F#4, A4, C5, D#5, F#5, A5)는
+Salamander Grand Piano V3 (제작: Alexander Holm) 에서 가져왔다.
+
+라이선스: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+가져온 경로: npm 패키지 @audio-samples/piano-mp3-velocity8 (버전 1.0.5).
+이 패키지의 README 가 샘플의 제작자와 라이선스를 위와 같이 밝히고 있다.
+
+바꾼 점: 용량을 줄이려고 각 파일을 앞 5초만 남기고 끝을 서서히 줄였으며(페이드아웃),
+112kbps MP3 로 다시 인코딩했다. 음높이와 음색은 손대지 않았다.
+
+Piano samples: Salamander Grand Piano V3 by Alexander Holm, licensed under CC BY 3.0.
+Changes: trimmed to 5 seconds with a fade-out and re-encoded as 112 kbps MP3.
