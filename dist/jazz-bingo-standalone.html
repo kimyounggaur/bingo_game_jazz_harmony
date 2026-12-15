@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--
 이 파일은 tools/build-standalone.mjs 가 만든 한 파일 버전이다. 직접 고치지 말고 원본을 고친 뒤 다시 만든다.
 
@@ -70,6 +70,7 @@ Changes: trimmed to 5 seconds with a fade-out and re-encoded as 112 kbps MP3.
   --primary: #1f3a6e;
   --primary-hover: #17305c;
   --primary-ink: #ffffff;
+  --primary-soft: #dbe4f5;
   --accent: #c27a12;
   --accent-ink: #7a4a05;
   --accent-soft: #f6e4bd;
@@ -100,6 +101,7 @@ Changes: trimmed to 5 seconds with a fade-out and re-encoded as 112 kbps MP3.
     --primary: #3d6cc4;
     --primary-hover: #4a78d0;
     --primary-ink: #ffffff;
+    --primary-soft: #22304d;
     --accent: #e8a33a;
     --accent-ink: #f3c477;
     --accent-soft: #43361c;
@@ -198,6 +200,9 @@ h2[tabindex="-1"]:focus-visible {
   max-width: 720px;
   margin: 0 auto;
   padding: 20px 14px 48px;
+  /* 휴대폰 가로에서 노치 밑으로 내용이 들어가지 않게 (viewport-fit=cover) */
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
   display: grid;
   gap: 16px;
 }
@@ -336,6 +341,13 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 초점이 빠지지 않게 disabled 대신 aria-disabled로 막는 버튼 (첫화면-개편-설계문서 7.3) */
+.btn[aria-disabled="true"],
+.iconbtn[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }
@@ -480,8 +492,13 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .seg__label {
-  display: grid;
-  place-items: center;
+  /* ✓가 글자 왼쪽에 붙고 높이가 바뀌지 않게 (첫화면-개편-설계문서 8.2) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   min-height: 42px;
   padding: 4px 6px;
   border-radius: 10px;
@@ -502,9 +519,10 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .seg__input:checked + .seg__label::before {
-  content: "✓ ";
-  color: var(--primary);
+  content: "✓";
+  flex: none;
   font-size: 0.8em;
+  color: var(--primary);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -760,6 +778,27 @@ h2[tabindex="-1"]:focus-visible {
   gap: 8px;
   pointer-events: none;
   padding: 0 14px;
+}
+
+/* 첫 화면의 아래 고정 막대가 있을 때 (첫화면-개편-설계문서 3.5) */
+html.has-dock {
+  /* Tab이나 칩으로 옮겨 간 요소가 막대 밑에 숨지 않게 */
+  scroll-padding-bottom: calc(var(--dock-h, 136px) + 12px);
+}
+
+html.has-dock .toast-box {
+  /* 짧은 알림이 막대를 덮지 않게 */
+  bottom: calc(var(--dock-h, 136px) + 12px);
+}
+
+@media (max-height: 520px) {
+  html.has-dock {
+    scroll-padding-bottom: 0;
+  }
+
+  html.has-dock .toast-box {
+    bottom: 18px;
+  }
 }
 
 .toast {
@@ -1115,87 +1154,629 @@ button.cell:active {
 
 /* 화면별 배치: 시작, 게임, 결과, 복습, 기록(그래프), 안내 */
 
-/* ===== 시작 화면 ===== */
+/* ===== 시작 화면 (첫화면-개편-설계문서 3~4장, 8.3) ===== */
 
-.home__head {
-  display: grid;
-  gap: 6px;
+.screen--home {
+  max-width: 640px;
+  gap: 14px;
   padding-top: 10px;
-  text-align: center;
+  /* 아래 고정 막대 밑에 바닥글이 깔리지 않게 (설계 3.5) */
+  padding-bottom: calc(var(--dock-h, 136px) + 24px);
+}
+
+/* ----- 머리 줄 ----- */
+
+.home__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home__brand {
+  display: grid;
+  min-width: 0;
 }
 
 .home__eyebrow {
-  font-size: 0.86rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--accent-ink);
 }
 
 .home__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  font-size: clamp(2rem, 9vw, 2.9rem);
+  font-size: 1.45rem;
   font-weight: 900;
-  line-height: 1.15;
   letter-spacing: -0.03em;
+  line-height: 1.2;
 }
 
-.home__title .tag {
-  font-size: 0.8rem;
-  letter-spacing: 0;
+.home__tools {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+
+.iconbtn {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-width: 50px;
+  min-height: 48px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.iconbtn:active:not([aria-disabled="true"]) {
+  background: var(--surface-2);
+}
+
+@media (hover: hover) {
+  .iconbtn:hover:not([aria-disabled="true"]) {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+}
+
+.iconbtn__icon {
+  width: 22px;
+  height: 22px;
+}
+
+.iconbtn__label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.iconbtn.is-playing {
+  color: var(--good);
 }
 
 .home__lead {
-  color: var(--ink-2);
-  max-width: 30em;
-  margin-inline: auto;
-}
-
-.home__start {
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-  padding: 8px 0 2px;
-}
-
-.home__start .btn--xl {
-  width: min(100%, 360px);
-}
-
-.home__summary {
   font-size: 0.92rem;
   color: var(--ink-2);
-  text-align: center;
 }
 
-.home__links {
+/* ----- 소리 확인 띠 ----- */
+
+.home__band {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.92rem;
+}
+
+.home__band[data-tone="good"] {
+  background: var(--good-soft);
+  border-color: var(--good);
+}
+
+.home__band[data-tone="warn"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* ----- 지난 판 한 줄 ----- */
+
+.lastgame {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .lastgame:hover {
+    border-color: var(--line-strong);
+  }
+}
+
+.lastgame__badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lastgame__badge[data-result="win"] {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.lastgame__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.lastgame__more {
+  flex: none;
+  margin-left: auto;
+  color: var(--primary);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ----- 무엇을 연습할까요? (단계 카드) ----- */
+
+.home__group {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
-.home__links .btn {
-  padding-inline: 6px;
+.group__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px;
 }
 
-.home__soundnote {
-  min-height: 1.4em;
-  font-size: 0.9rem;
+.group__title {
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.group__aside {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+.choices {
+  gap: 8px;
+}
+
+.choice__item {
+  position: relative;
+  display: grid;
+}
+
+.choice__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: 40px 1fr 24px;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  pointer-events: none;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.choice__num {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
   color: var(--ink-2);
-  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 900;
 }
 
-.home__soundnote:empty {
-  display: none;
+.choice__name,
+.choice__desc,
+.choice__chips {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.choice__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.choice__desc {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.choice__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.choice__mark {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  color: transparent;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+@media (hover: hover) {
+  .choice__input:hover:not(:checked) + .choice {
+    border-color: var(--line-strong);
+  }
+}
+
+.choice__input:checked + .choice {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.choice__input:checked + .choice .choice__num,
+.choice__input:checked + .choice .choice__mark {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+.choice__input:focus-visible + .choice {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* ----- 칸 공통 (뜻 글, legend 옆 작은 글, 경고, 꺼진 스위치) ----- */
+
+.field__meaning {
+  margin-top: -2px;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+.field__legend small {
+  margin-left: 6px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.field__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--accent-ink);
+}
+
+.field__warn-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 0.7rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.field--switch.is-off {
+  opacity: 0.55;
+}
+
+.field--switch.is-off .switch__input,
+.field--switch.is-off .switch__label {
+  cursor: default;
+}
+
+/* ----- 접는 묶음 (난이도, 도움) ----- */
+
+.fold {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.fold__heading {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.fold__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fold__title {
+  flex: none;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.fold__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.fold__arrow {
+  flex: none;
+  color: var(--ink-2);
+  transition: transform 0.15s ease;
+}
+
+.fold[data-open="true"] .fold__arrow {
+  transform: rotate(180deg);
+}
+
+.fold__body {
+  display: grid;
+  gap: 14px;
+  padding: 0 14px 14px;
 }
 
 .home__foot {
-  font-size: 0.82rem;
+  font-size: 0.74rem;
   color: var(--muted);
   text-align: center;
+}
+
+/* ----- 아래 고정 막대: 요약 칩 + 시작하기 (설계 3.5, 4.9) ----- */
+
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.dock__inner {
+  max-width: 640px;
+  margin: 0 auto;
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 0;
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
+}
+
+.dock__chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  /* 칩의 누르는 영역(위아래 6px)이 잘리지 않게 안쪽 여백을 주고 바깥 여백으로 되돌린다 */
+  margin: -6px 0;
+  padding: 6px 2px;
+  overflow-x: auto;
+  justify-content: flex-start;
+  justify-content: safe center;
+  scrollbar-width: none;
+}
+
+.dock__chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 누르는 영역을 위아래로 넓혀 44px로 */
+.chip::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+@media (hover: hover) {
+  button.chip:hover {
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+}
+
+/* 단계 카드 안의 예시 (버튼 아님) */
+.chip--static {
+  min-height: 0;
+  padding: 1px 7px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 0.72rem;
+  cursor: inherit;
+}
+
+.chip--static::after {
+  content: none;
+}
+
+.chip--arrow {
+  padding-inline: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn--start {
+  width: 100%;
+  min-height: 58px;
+  gap: 8px;
+  border-radius: 16px;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.btn--start .btn__sub {
+  display: inline;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* ----- 시작 화면 미디어 쿼리 (설계 8.4) ----- */
+
+@media (max-width: 359px) {
+  .iconbtn {
+    min-width: 44px;
+  }
+
+  .home__title {
+    font-size: 1.3rem;
+  }
+}
+
+/* 휴대폰 가로, 크게 보기: 막대가 화면 절반 가까이 가리지 않게 고정을 풀고 바닥글 위에 둔다 */
+@media (max-height: 520px) {
+  .screen--home {
+    padding-bottom: 48px;
+  }
+
+  .dock {
+    position: static;
+    padding-bottom: 0;
+    border-top: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .dock__inner {
+    padding: 0;
+  }
+
+  .screen--home .home__foot {
+    order: 1;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .lastgame__more {
+    color: var(--focus);
+  }
+}
+
+@media (forced-colors: active) {
+  .choice__input:checked + .choice {
+    outline: 3px solid Highlight;
+  }
+
+  .chip,
+  .fold,
+  .choice {
+    border: 1px solid CanvasText;
+  }
+
+  .choice__mark {
+    color: Canvas;
+  }
+
+  .choice__input:checked + .choice .choice__mark {
+    color: CanvasText;
+  }
 }
 
 /* ===== 게임 화면 ===== */
@@ -2060,7 +2641,7 @@ button.cell:active {
   background: var(--primary);
 }
 
-/* ===== 규칙 안내 ===== */
+/* ===== 게임 방법 ===== */
 
 .screen--info .card {
   display: grid;
@@ -2117,6 +2698,13 @@ const TIMING = {
 
 const TIME_LIMITS = [0, 12, 8, 5]; // 0 = 제한 없음
 
+// 첫 화면 난이도 묶음 (첫화면-개편-설계문서 4.6). 저장하지 않고 세 값과 비교만 한다.
+const HOME_PRESETS = [
+  { id: 'easy',   label: '편하게', timeLimitSec: 0,  cpuLevel: 'easy', targetLines: 1 },
+  { id: 'normal', label: '보통',   timeLimitSec: 12, cpuLevel: 'easy', targetLines: 1 },
+  { id: 'hard',   label: '도전',   timeLimitSec: 8,  cpuLevel: 'hard', targetLines: 2 },
+];
+
 // 컴퓨터 수준 (설계 7장)
 const CPU_LEVELS = {
   easy:   { id: 'easy',   label: '쉬움',   hitRate: 0.75, strategy: 'random' },
@@ -2165,7 +2753,7 @@ const DEFAULT_SETTINGS = {
   seen: { intro: false, progressionRule: false },
 };
 
-return { APP, ENABLED_KEYS, TIMING, TIME_LIMITS, CPU_LEVELS, VARIANT_WEIGHTS, V_TENSIONS, BOARD, STORAGE, DEFAULT_SETTINGS };
+return { APP, ENABLED_KEYS, TIMING, TIME_LIMITS, HOME_PRESETS, CPU_LEVELS, VARIANT_WEIGHTS, V_TENSIONS, BOARD, STORAGE, DEFAULT_SETTINGS };
 })();
 
 // ---- js/theory.js
@@ -3720,11 +4308,20 @@ function createUi(root) {
   };
 }
 
-/** 고를 수 있는 항목 묶음 (라디오 버튼). 화면 낭독기와 키보드가 그대로 동작한다. */
-function radioGroup({ name, legend, options, value, onChange, hint = null }) {
+/**
+ * 고를 수 있는 항목 묶음 (라디오 버튼). 화면 낭독기와 키보드가 그대로 동작한다.
+ * @param {object} o
+ * @param {string} [o.aside] legend 옆 작은 글
+ * @param {Node} [o.lead] legend 바로 아래에 둘 요소 (뜻 글 등)
+ * @param {string} [o.describedBy] 선택지마다 붙일 aria-describedby
+ * @param {Node[]} [o.after] 선택지 아래에 둘 요소들 (설명, 경고 등)
+ * @param {string} [o.className] fieldset에 더할 클래스
+ */
+function radioGroup({ name, legend, options, value, onChange, hint = null, aside = null, lead = null, describedBy = null, after = null, className = '' }) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const group = h('fieldset', { class: 'field' },
-    h('legend', { class: 'field__legend' }, legend),
+  const group = h('fieldset', { class: `field ${className}`.trim(), 'data-field': name },
+    h('legend', { class: 'field__legend' }, legend, aside ? h('small', null, aside) : null),
+    lead,
     h('div', { class: 'seg', role: 'presentation' },
       options.map((opt, i) => {
         const id = `${name}-${i}`;
@@ -3736,26 +4333,140 @@ function radioGroup({ name, legend, options, value, onChange, hint = null }) {
           value: JSON.stringify(opt.value),
           checked: same(opt.value, value),
           disabled: Boolean(opt.disabled),
+          'aria-describedby': describedBy,
           onChange: () => onChange(opt.value),
         });
         return h('span', { class: 'seg__item' }, input, h('label', { class: 'seg__label', for: id }, opt.label));
       })),
-    hint ? h('p', { class: 'field__hint' }, hint) : null);
+    hint ? h('p', { class: 'field__hint' }, hint) : null,
+    after);
   return group;
 }
 
-/** 켜고 끄는 항목 (체크박스) */
-function toggle({ id, label, checked, onChange, hint = null }) {
+/**
+ * 켜고 끄는 항목 (체크박스)
+ * @param {object} o
+ * @param {string} [o.hintId] 설명 글의 id (aria-describedby로 이어진다)
+ * @param {string} [o.describedBy] aria-describedby. 없으면 hintId
+ * @param {boolean} [o.disabled] 누를 수 없게 (줄 전체가 흐려진다)
+ * @param {Node[]} [o.after] 설명 아래에 둘 요소들 (경고 등)
+ */
+function toggle({ id, label, checked, onChange, hint = null, hintId = null, describedBy = null, disabled = false, after = null }) {
   const input = h('input', {
     type: 'checkbox',
     id,
     class: 'switch__input',
     checked: Boolean(checked),
+    disabled: Boolean(disabled),
+    'aria-describedby': describedBy || (hint && hintId ? hintId : null),
     onChange: () => onChange(input.checked),
   });
-  return h('div', { class: 'field field--switch' },
+  return h('div', { class: `field field--switch${disabled ? ' is-off' : ''}` },
     h('div', { class: 'switch' }, input, h('label', { class: 'switch__label', for: id }, label)),
-    hint ? h('p', { class: 'field__hint' }, hint) : null);
+    hint ? h('p', { class: 'field__hint', id: hintId }, hint) : null,
+    after);
+}
+
+/** 조건부 경고 글 한 줄 ("!" 아이콘 + 글). 처음에는 숨겨 둔다. */
+function warnLine(id, text) {
+  return h('p', { class: 'field__warn', id, hidden: true },
+    h('span', { class: 'field__warn-icon', 'aria-hidden': 'true' }, '!'),
+    h('span', null, text));
+}
+
+/** 접는 묶음. 머리 버튼(aria-expanded)과 몸통(region)을 만든다. */
+function fold({ id, title, value = '', open = false, body = [] }) {
+  const btnId = `fold-${id}-btn`;
+  const bodyId = `fold-${id}-body`;
+  const valueEl = h('span', { class: 'fold__value' }, value);
+  const head = h('button', {
+    type: 'button',
+    class: 'fold__head',
+    id: btnId,
+    'aria-expanded': String(open),
+    'aria-controls': bodyId,
+    onClick: () => setOpen(head.getAttribute('aria-expanded') !== 'true'),
+  },
+  h('span', { class: 'fold__title' }, title),
+  valueEl,
+  h('span', { class: 'fold__arrow', 'aria-hidden': 'true' }, '▾'));
+  const bodyEl = h('div', { class: 'fold__body', id: bodyId, role: 'region', 'aria-labelledby': btnId, hidden: !open }, body);
+  const el = h('section', { class: 'fold', id: `fold-${id}`, 'data-open': String(open) },
+    h('h2', { class: 'fold__heading' }, head),
+    bodyEl);
+  function setOpen(next) {
+    head.setAttribute('aria-expanded', String(next));
+    el.dataset.open = String(next);
+    bodyEl.hidden = !next;
+  }
+  return {
+    el,
+    head,
+    body: bodyEl,
+    setOpen,
+    get isOpen() {
+      return head.getAttribute('aria-expanded') === 'true';
+    },
+    setValue(text) {
+      valueEl.textContent = text;
+    },
+  };
+}
+
+/** 라디오 묶음의 선택만 바꾼다 (다시 그리지 않아 초점이 유지된다). */
+function setRadioValue(scope, name, value) {
+  const want = JSON.stringify(value);
+  for (const input of scope.querySelectorAll(`input[name="${name}"]`)) input.checked = input.value === want;
+}
+
+/** 아이콘 + 짧은 라벨 버튼. label은 보이는 글, name은 읽어 줄 이름(label을 포함해야 한다). */
+function iconButton({ action, label, name, icon, onClick }) {
+  return h('button', {
+    type: 'button',
+    class: 'iconbtn',
+    'data-action': action,
+    'aria-label': name,
+    title: name,
+    onClick,
+  }, icon, h('span', { class: 'iconbtn__label' }, label));
+}
+
+/**
+ * 큰 카드 모양의 라디오 묶음 (첫 화면 단계 카드).
+ * options: [{ value, num, name, badge, desc, examples, examplesLabel, arrows }]
+ * id 규칙은 radioGroup과 같다 (`${name}-${i}`).
+ */
+function choiceCards({ name, legend, options, value, onChange }) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  return h('fieldset', { class: 'field choices', 'data-field': name },
+    h('legend', { class: 'sr-only' }, legend),
+    options.map((opt, i) => {
+      const id = `${name}-${i}`;
+      const chips = [];
+      opt.examples.forEach((ex, j) => {
+        if (j > 0 && opt.arrows) chips.push(h('span', { class: 'chip chip--static chip--arrow', 'aria-hidden': 'true' }, '→'));
+        chips.push(h('span', { class: 'chip chip--static' }, ex));
+      });
+      return h('span', { class: 'choice__item' },
+        h('input', {
+          type: 'radio',
+          name,
+          id,
+          class: 'choice__input',
+          value: JSON.stringify(opt.value),
+          checked: same(opt.value, value),
+          onChange: () => onChange(opt.value),
+        }),
+        h('label', { class: 'choice', for: id },
+          h('span', { class: 'choice__num', 'aria-hidden': 'true' }, String(opt.num)),
+          h('span', { class: 'choice__name' },
+            h('span', { class: 'sr-only' }, `${opt.num}단계 `),
+            opt.name,
+            opt.badge ? h('span', { class: 'badge' }, opt.badge) : null),
+          h('span', { class: 'choice__desc' }, opt.desc),
+          h('span', { class: 'choice__chips', role: 'group', 'aria-label': opt.examplesLabel }, chips),
+          h('span', { class: 'choice__mark', 'aria-hidden': 'true' }, '✓')));
+    }));
 }
 
 /** 숫자 하나를 크게 보여 주는 칸 */
@@ -3766,52 +4477,613 @@ function statTile(label, value, note = null) {
     note ? h('div', { class: 'stat__note' }, note) : null);
 }
 
-return { h, svg, clear, replace, createUi, radioGroup, toggle, statTile };
+return { h, svg, clear, replace, createUi, radioGroup, toggle, warnLine, fold, setRadioValue, iconButton, choiceCards, statTile };
+})();
+
+// ---- js/stats.js
+__m["js/stats.js"] = (function () {
+// 지표와 그래프용 계산 (설계 문서 11.2, 11.3)
+
+/** 정답률 = 맞힌 호출 수 ÷ 그 판에서 호출된 수 */
+const accuracy = (rec) => (rec.calls > 0 ? rec.correct / rec.calls : 0);
+
+/** 힌트 없이 맞힌 비율 = 힌트를 쓰지 않고 맞힌 호출 수 ÷ 호출된 수 */
+const noHintRate = (rec) => (rec.calls > 0 ? rec.correctNoHint / rec.calls : 0);
+
+/** 빙고까지 호출 수 = 내가 목표 줄 수를 채운 호출 번호. 못 채운 판은 null */
+function callsToTarget(rec) {
+  const n = rec.myBingoAtCall[rec.targetLines - 1];
+  return Number.isInteger(n) ? n : null;
+}
+
+/** 기록의 날짜 (그 판을 한 기기의 날짜) */
+const dateKey = (rec) => rec.playedAt.slice(0, 10);
+
+const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
+
+/**
+ * @param {object} filter { stage, days } days가 0이면 전체 기간
+ */
+function filterRecords(records, { stage = null, days = 0, now = new Date() } = {}) {
+  const since = days > 0 ? now.getTime() - days * 24 * 60 * 60 * 1000 : -Infinity;
+  return records.filter((r) => (stage === null || r.stage === stage) && Date.parse(r.playedAt) >= since);
+}
+
+/**
+ * 날짜별 평균. 한 점 = 그날 한 판들의 평균.
+ * callsToBingo는 목표 1줄인 판만 쓴다 (11.3).
+ */
+function dailySeries(records) {
+  const days = new Map();
+  for (const rec of records) {
+    const key = dateKey(rec);
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(rec);
+  }
+  return [...days.keys()].sort().map((date) => {
+    const list = days.get(date);
+    const reactions = list.map((r) => r.avgReactionMs).filter((v) => v !== null);
+    const bingoCalls = list.filter((r) => r.targetLines === 1).map(callsToTarget).filter((v) => v !== null);
+    return {
+      date,
+      games: list.length,
+      accuracy: mean(list.map(accuracy)),
+      noHint: mean(list.map(noHintRate)),
+      reactionMs: mean(reactions),
+      reactionGames: reactions.length,
+      callsToBingo: mean(bingoCalls),
+      bingoGames: bingoCalls.length,
+    };
+  });
+}
+
+/** 가장 긴 연승 (시간순. 무승부와 패배는 연승을 끊는다) */
+function longestWinStreak(records) {
+  let best = 0;
+  let run = 0;
+  for (const rec of records) {
+    run = rec.result === 'win' ? run + 1 : 0;
+    if (run > best) best = run;
+  }
+  return best;
+}
+
+/**
+ * 최고 기록. records는 한 단계의 기록을 시간순으로 넣는다.
+ * fewestCalls는 목표 1줄인 판만 본다.
+ */
+function bests(records) {
+  let fewestCalls = null;
+  let bestAccuracy = null;
+  for (const rec of records) {
+    const n = rec.targetLines === 1 ? callsToTarget(rec) : null;
+    if (n !== null && (fewestCalls === null || n < fewestCalls)) fewestCalls = n;
+    const acc = accuracy(rec);
+    if (bestAccuracy === null || acc > bestAccuracy) bestAccuracy = acc;
+  }
+  return {
+    games: records.length,
+    wins: records.filter((r) => r.result === 'win').length,
+    fewestCalls,
+    bestAccuracy,
+    winStreak: longestWinStreak(records),
+  };
+}
+
+/**
+ * 이번 판이 깬 개인 최고 기록들. previous는 같은 단계의 이전 기록.
+ * 이전 기록이 없으면 비교할 것이 없으므로 빈 목록.
+ */
+function newBests(record, previous) {
+  const same = previous.filter((r) => r.stage === record.stage);
+  if (same.length === 0) return [];
+  const before = bests(same);
+  const out = [];
+  const n = record.targetLines === 1 ? callsToTarget(record) : null;
+  if (n !== null && (before.fewestCalls === null || n < before.fewestCalls)) {
+    out.push({ type: 'fewestCalls', value: n, previous: before.fewestCalls });
+  }
+  const acc = accuracy(record);
+  if (acc > before.bestAccuracy) out.push({ type: 'bestAccuracy', value: acc, previous: before.bestAccuracy });
+  const streak = longestWinStreak([...same, record]);
+  if (record.result === 'win' && streak > before.winStreak && streak >= 2) {
+    out.push({ type: 'winStreak', value: streak, previous: before.winStreak });
+  }
+  return out;
+}
+
+/** 약한 코드: 정답률이 낮은 순. minCalled번 이상 호출된 코드만. */
+function weakChords(records, { minCalled = 5, top = 5 } = {}) {
+  const sum = new Map();
+  for (const rec of records) {
+    for (const [id, v] of Object.entries(rec.perChord)) {
+      const slot = sum.get(id) || { id, called: 0, correct: 0 };
+      slot.called += v.called;
+      slot.correct += v.correct;
+      sum.set(id, slot);
+    }
+  }
+  return [...sum.values()]
+    .filter((s) => s.called >= minCalled)
+    .map((s) => ({ ...s, accuracy: s.correct / s.called }))
+    .sort((a, b) => a.accuracy - b.accuracy || b.called - a.called || (a.id < b.id ? -1 : 1))
+    .slice(0, top);
+}
+
+/** 0.826 → '83%' */
+const percentText = (ratio) => (ratio === null || ratio === undefined ? '-' : `${Math.round(ratio * 100)}%`);
+
+/** 4300 → '4.3초' */
+const secondsText = (ms) => (ms === null || ms === undefined ? '-' : `${(ms / 1000).toFixed(1)}초`);
+
+return { accuracy, noHintRate, callsToTarget, dateKey, filterRecords, dailySeries, longestWinStreak, bests, newBests, weakChords, percentText, secondsText };
+})();
+
+// ---- js/home-model.js
+__m["js/home-model.js"] = (function () {
+// 첫 화면에 보이는 글과 계산 (첫화면-개편-설계문서 5.3)
+// 화면(DOM)을 모른다. 그래서 node --test로 바로 시험할 수 있다.
+
+const { CPU_LEVELS, HOME_PRESETS } = __m["js/config.js"];
+const { KEYS } = __m["js/theory.js"];
+const { accuracy, callsToTarget, percentText } = __m["js/stats.js"];
+
+/** 단계 카드 3장의 글 (설계 4.4) */
+const STAGE_CARDS = {
+  1: {
+    name: '코드 빙고',
+    desc: '들리는 코드를 찾아 줄 5칸을 채우면 빙고',
+    examples: ['Cmaj7', 'Dm7', 'G7'],
+    arrows: false,
+  },
+  2: {
+    name: '진행 빙고',
+    desc: '줄 5칸을 채우고, 그 안에 ii → V → I 가 이어져야 빙고',
+    examples: ['Dm7', 'G7', 'Cmaj7'],
+    arrows: true,
+  },
+  3: {
+    name: '응용 빙고',
+    desc: '2단계 규칙에 텐션·대리 코드 소리가 더해져요',
+    examples: ['G7(♭9)', 'D♭7', 'Cmaj9'],
+    arrows: false,
+  },
+};
+
+/** 예시 칩 묶음을 화면 낭독기가 읽을 이름. 화살표 대신 "순서"를 붙인다. */
+function examplesLabel(card) {
+  return `예: ${card.examples.join(', ')}${card.arrows ? ' 순서' : ''}`;
+}
+
+/** ['C','F','Bb'] → 'C + F + B♭' (게임·결과 화면은 theory.js의 keysLabel을 그대로 쓴다) */
+const keysText = (keys) => keys.map((k) => KEYS[k].label).join(' + ');
+
+/** 나오는 조의 뜻 글 (설계 4.5) */
+function keysMeaning(stage, keys) {
+  const names = keys.map((k) => KEYS[k].label);
+  if (names.length === 1) return `${names[0]}장조 코드만 나와요`;
+  const what = stage === 3 ? '코드와 대리 코드가' : '코드가';
+  return `${names.join('·')}장조 ${what} 섞여 나와요`;
+}
+
+/** 칩과 설명에 쓰는 답할 시간 글 */
+const timeText = (sec) => (sec === 0 ? '시간 제한 없음' : `${sec}초`);
+
+/** 답할 시간 라디오의 선택지 글 */
+const timeOptionText = (sec) => (sec === 0 ? '없음' : `${sec}초`);
+
+const cpuName = (id) => (CPU_LEVELS[id] ? CPU_LEVELS[id].label : String(id));
+
+/** 지금 세 값이 맞는 난이도 묶음 id. 맞는 것이 없으면 'custom' */
+function presetOf(s) {
+  const found = HOME_PRESETS.find((p) => p.timeLimitSec === s.timeLimitSec
+    && p.cpuLevel === s.cpuLevel && p.targetLines === s.targetLines);
+  return found ? found.id : 'custom';
+}
+
+/** 묶음을 고를 때 저장할 세 값 */
+function presetPatch(id) {
+  const p = HOME_PRESETS.find((x) => x.id === id);
+  if (!p) throw new Error(`모르는 난이도 묶음: ${id}`);
+  return { timeLimitSec: p.timeLimitSec, cpuLevel: p.cpuLevel, targetLines: p.targetLines };
+}
+
+/** 지금 고른 난이도 묶음 id. "직접"을 누른 뒤면 값과 상관없이 'custom' */
+function levelId(s, customPicked = false) {
+  return customPicked ? 'custom' : presetOf(s);
+}
+
+/** 접힌 난이도 머리 오른쪽 글: 편하게 / 보통 / 도전 / 직접 조정 */
+function levelHeader(s, customPicked = false) {
+  const id = levelId(s, customPicked);
+  const p = HOME_PRESETS.find((x) => x.id === id);
+  return p ? p.label : '직접 조정';
+}
+
+/** 한 번에 고르기 아래 설명 한 줄 */
+function levelNote(s, customPicked = false) {
+  const values = `${timeText(s.timeLimitSec)} · 컴퓨터 ${cpuName(s.cpuLevel)} · 목표 ${s.targetLines}줄`;
+  const id = levelId(s, customPicked);
+  const p = HOME_PRESETS.find((x) => x.id === id);
+  return p ? `${p.label}: ${values}` : `하나씩 고른 설정이에요: ${values}`;
+}
+
+/** 접힌 도움 머리 오른쪽 글 (설계 4.7) */
+function helpHeader(s) {
+  const parts = [];
+  if (s.referenceFirst) parts.push('기준음');
+  if (s.alwaysHint === 'tones') parts.push('구성음 띄우기');
+  if (s.alwaysHint === 'roman') parts.push('로마숫자 띄우기');
+  if (s.guideOn && s.stage >= 2) parts.push('길잡이');
+  return parts.length ? parts.join(' · ') : '모두 끔';
+}
+
+/** 이 설정으로 한 판을 하면 정답이 "힌트 없이 정답"에서 빠지는지. game.js 150~152행과 같은 판단 */
+const excludesNoHint = (s) => s.alwaysHint !== 'none' || (Boolean(s.guideOn) && s.stage >= 2);
+
+/** 진행 길잡이 스위치 모양. 1단계는 저장 값과 상관없이 꺼진 채 누를 수 없다 (저장 값은 그대로 둔다) */
+function guideState(s) {
+  const enabled = s.stage >= 2;
+  return { enabled, checked: enabled && Boolean(s.guideOn) };
+}
+
+/** 아래 막대의 요약 칩 5개 (설계 4.9) */
+function summaryChips(s) {
+  const keys = keysText(s.keysByStage[s.stage]);
+  const time = timeText(s.timeLimitSec);
+  const cpu = `컴퓨터 ${cpuName(s.cpuLevel)}`;
+  const target = `목표 ${s.targetLines}줄`;
+  const stage = `${s.stage}단계`;
+  return [
+    { field: 'stage', text: stage, label: `${stage}, 단계 바꾸기` },
+    { field: 'keys', text: keys, label: `${keys}, 나오는 조 바꾸기` },
+    { field: 'time', text: time, label: `${time}, 답할 시간 바꾸기` },
+    { field: 'cpu', text: cpu, label: `${cpu}, 컴퓨터 상대 바꾸기` },
+    { field: 'target', text: target, label: `${target}, 빙고 목표 바꾸기` },
+  ];
+}
+
+const RESULT_BADGE = { win: '지난 판 승', lose: '지난 판 패', draw: '지난 판 무승부' };
+
+/** 지난 판 한 줄 (설계 4.3). 기록이 없으면 null */
+function lastGameLine(rec) {
+  if (!rec) return null;
+  const badge = RESULT_BADGE[rec.result] || '지난 판';
+  const head = `${rec.stage}단계 · 정답률 ${percentText(accuracy(rec))}`;
+  const n = rec.result === 'win' && Array.isArray(rec.myBingoAtCall) ? callsToTarget(rec) : null;
+  const tail = n === null
+    ? `호출 ${rec.calls}번`
+    : `호출 ${n}번 만에 ${rec.targetLines === 1 ? '빙고' : `${rec.targetLines}줄 빙고`}`;
+  return { result: rec.result, badge, text: `${head} · ${tail}` };
+}
+
+/** "처음이면 여기부터" 표는 기록이 하나도 없을 때만 (D9) */
+const showFirstBadge = (records) => records.length === 0;
+
+return { STAGE_CARDS, examplesLabel, keysText, keysMeaning, timeText, timeOptionText, presetOf, presetPatch, levelId, levelHeader, levelNote, helpHeader, excludesNoHint, guideState, summaryChips, lastGameLine, showFirstBadge };
 })();
 
 // ---- js/ui/home.js
 __m["js/ui/home.js"] = (function () {
-// 시작 화면 (설계 문서 10.2)
+// 시작 화면 (첫화면-개편-설계문서 3~5장)
+// 한 칸 배치: 머리 줄(아이콘 3개) → 알림·소리 확인 띠 → 지난 판 → 무엇을 연습할까요?
+// → 난이도(접힘) → 도움(접힘) → 바닥글, 그리고 늘 보이는 아래 막대(요약 칩 + 시작하기).
 
-const { CPU_LEVELS, TIME_LIMITS } = __m["js/config.js"];
-const { keysLabel } = __m["js/theory.js"];
-const { MODES, modeOf } = __m["js/modes.js"];
-const { h, replace, radioGroup, toggle } = __m["js/ui/dom.js"];
+const { CPU_LEVELS, HOME_PRESETS, TIME_LIMITS } = __m["js/config.js"];
+const { MODES } = __m["js/modes.js"];
+const { h, svg, replace, radioGroup, toggle, warnLine, fold, setRadioValue, iconButton, choiceCards } = __m["js/ui/dom.js"];
+const { STAGE_CARDS, examplesLabel, keysText, keysMeaning, timeOptionText, presetPatch, levelId, levelHeader, levelNote, helpHeader, guideState, summaryChips, lastGameLine, showFirstBadge } = __m["js/home-model.js"];
 
-const STAGE_NOTES = {
-  1: '줄 5칸을 모두 채우면 빙고예요.',
-  2: '줄을 다 채우고, 그 줄 안에 ii → V → I 가 순서대로 이어져 있어야 빙고예요.',
-  3: '텐션과 대리 코드가 섞여 들려요. G7과 D♭7처럼 기능이 같은 칸은 같은 호출로 봐요.',
+const DEFAULT_DOCK_H = 136;
+
+const SOUND_TEXT = {
+  preparing: '소리 준비 중…',
+  played: '도-미-솔과 Cmaj7이 들리면 준비 끝이에요. 안 들리면 기기 음량과 무음 스위치를 확인해 주세요.',
+  unavailable: '이 브라우저에서는 소리를 낼 수 없어요.',
 };
 
-const timeLabel = (sec) => (sec === 0 ? '없음' : `${sec}초`);
+const ALWAYS_HINT_OPTIONS = [
+  { value: 'none', label: '끔' },
+  { value: 'tones', label: '구성음' },
+  { value: 'roman', label: '로마숫자' },
+];
 
-/** '1단계 코드 빙고 · C+F · 12초 · 컴퓨터 쉬움 · 1줄' */
-function settingsSummary(settings) {
-  const mode = modeOf(settings.stage);
-  return [
-    mode.label,
-    `${keysLabel(settings.keysByStage[settings.stage])}키`,
-    settings.timeLimitSec === 0 ? '시간 제한 없음' : `제한 ${settings.timeLimitSec}초`,
-    `컴퓨터 ${CPU_LEVELS[settings.cpuLevel].label}`,
-    `목표 ${settings.targetLines}줄`,
-  ].join(' · ');
+const WARN = {
+  hint: '힌트를 띄운 판의 정답은 "힌트 없이 정답"에 세지 않아요.',
+  guide: '길잡이를 켠 판의 정답은 "힌트 없이 정답"에 세지 않아요.',
+};
+
+/** 아이콘 SVG (설계 4.1) */
+function icon(kind) {
+  const base = {
+    viewBox: '0 0 24 24',
+    width: '22',
+    height: '22',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.8',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    class: 'iconbtn__icon',
+  };
+  if (kind === 'sound') {
+    return svg('svg', base,
+      svg('path', { d: 'M4 9v6h4l5 4V5L8 9H4z' }),
+      svg('path', { d: 'M16.5 8.5a5 5 0 0 1 0 7' }),
+      svg('path', { d: 'M19 6a8.5 8.5 0 0 1 0 12' }));
+  }
+  if (kind === 'records') {
+    return svg('svg', base,
+      svg('path', { d: 'M4 20h16' }),
+      svg('rect', { x: '6', y: '11', width: '3', height: '7' }),
+      svg('rect', { x: '11', y: '7', width: '3', height: '11' }),
+      svg('rect', { x: '16', y: '13', width: '3', height: '5' }));
+  }
+  return svg('svg', base,
+    svg('circle', { cx: '12', cy: '12', r: '9' }),
+    svg('path', { d: 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14' }),
+    svg('circle', { cx: '12', cy: '17.2', r: '.6', fill: 'currentColor' }));
 }
+
+const reducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function homeScreen(ctx) {
   let starting = false;
   let destroyed = false;
-  const summary = h('p', { class: 'home__summary' });
-  const startButton = h('button', { type: 'button', class: 'btn btn--primary btn--xl', onClick: start }, '바로 시작');
-  const audioNote = h('p', { class: 'notice', hidden: true });
-  const soundNote = h('p', { class: 'home__soundnote', role: 'status' });
-  const stageNote = h('p', { class: 'field__hint' });
-  const keysSlot = h('div');
-  const guideSlot = h('div');
+  let soundState = 'idle'; // 'idle' | 'preparing' | 'played' | 'unavailable'
+  let soundTimer = null;
+  let customPicked = false; // "직접"을 누른 뒤인지 (설계 4.6). 저장하지 않는다.
+  let resizeObserver = null;
+  const records = ctx.storage.loadRecords();
+  const html = document.documentElement;
 
-  function refreshSummary() {
-    summary.textContent = settingsSummary(ctx.settings);
-    stageNote.textContent = STAGE_NOTES[ctx.settings.stage];
+  // ----- 머리 줄 -----
+  const soundBtn = iconButton({ action: 'sound', label: '소리', name: '소리 확인', icon: icon('sound'), onClick: soundCheck });
+  const header = h('header', { class: 'home__top' },
+    h('div', { class: 'home__brand' },
+      h('p', { class: 'home__eyebrow' }, '소리로 익히는 재즈 화성'),
+      h('h1', { class: 'home__title', tabindex: '-1', 'data-screen-title': '' }, ctx.app.name)),
+    h('nav', { class: 'home__tools', 'aria-label': '다른 화면' },
+      soundBtn,
+      iconButton({ action: 'records', label: '기록', name: '기록 보기', icon: icon('records'), onClick: () => ctx.go('records') }),
+      iconButton({ action: 'info', label: '방법', name: '게임 방법', icon: icon('info'), onClick: () => ctx.go('info') })));
+
+  // ----- 알림, 소리 확인 띠, 지난 판 -----
+  const audioNote = h('p', { class: 'notice', 'data-role': 'audio-note', hidden: true });
+  const band = h('p', { class: 'home__band', role: 'status', hidden: true });
+
+  const last = lastGameLine(records.length ? records[records.length - 1] : null);
+  const lastGame = last
+    ? h('button', { type: 'button', class: 'lastgame', 'data-action': 'lastgame', onClick: () => ctx.go('records') },
+      h('span', { class: 'lastgame__badge', 'data-result': last.result }, last.badge),
+      h('span', { class: 'lastgame__text' }, last.text),
+      h('span', { class: 'lastgame__more' }, '기록 ›'))
+    : null;
+
+  // ----- 무엇을 연습할까요? (단계 카드 + 나오는 조) -----
+  const firstBadge = showFirstBadge(records);
+  const stageCards = choiceCards({
+    name: 'stage',
+    legend: '단계',
+    options: [1, 2, 3].map((stage) => ({
+      value: stage,
+      num: stage,
+      name: STAGE_CARDS[stage].name,
+      badge: stage === 1 && firstBadge ? '처음이면 여기부터' : null,
+      desc: STAGE_CARDS[stage].desc,
+      examples: STAGE_CARDS[stage].examples,
+      examplesLabel: examplesLabel(STAGE_CARDS[stage]),
+      arrows: STAGE_CARDS[stage].arrows,
+    })),
+    value: ctx.settings.stage,
+    onChange: (stage) => {
+      ctx.updateSettings({ stage });
+      renderKeys();
+      renderGuide();
+      refreshTexts();
+    },
+  });
+  const keysMeaningEl = h('p', { class: 'field__meaning', id: 'keys-meaning' });
+  const keysSlot = h('div', { 'data-slot': 'keys' });
+  const practice = h('section', { class: 'home__group', 'aria-labelledby': 'practice-title' },
+    h('div', { class: 'group__head' },
+      h('h2', { class: 'group__title', id: 'practice-title' }, '무엇을 연습할까요?'),
+      h('p', { class: 'group__aside' }, '단계마다 규칙이 달라요')),
+    stageCards,
+    keysSlot);
+
+  /** 단계마다 선택지가 달라서 단계를 바꿀 때만 다시 그린다 */
+  function renderKeys() {
+    const stage = ctx.settings.stage;
+    replace(keysSlot, radioGroup({
+      name: 'keys',
+      legend: '나오는 조(키)',
+      lead: keysMeaningEl,
+      describedBy: 'keys-meaning',
+      options: MODES[stage].keyOptions.map((keys) => ({ value: keys, label: keysText(keys) })),
+      value: ctx.settings.keysByStage[stage],
+      onChange: (keys) => {
+        ctx.updateSettings({ keysByStage: { ...ctx.settings.keysByStage, [stage]: keys } });
+        refreshTexts();
+      },
+    }));
+  }
+
+  // ----- 난이도 (접는 묶음, 설계 4.6) -----
+  const levelNoteEl = h('p', { class: 'field__hint', 'data-role': 'level-note', id: 'level-note' });
+  const levelFold = fold({
+    id: 'level',
+    title: '난이도',
+    body: [
+      radioGroup({
+        name: 'level',
+        legend: '한 번에 고르기',
+        options: [...HOME_PRESETS.map((p) => ({ value: p.id, label: p.label })), { value: 'custom', label: '직접' }],
+        value: levelId(ctx.settings, customPicked),
+        describedBy: 'level-note',
+        onChange: pickLevel,
+      }),
+      levelNoteEl,
+      radioGroup({
+        name: 'time',
+        legend: '답할 시간',
+        aside: '호출 한 번마다',
+        options: TIME_LIMITS.map((sec) => ({ value: sec, label: timeOptionText(sec) })),
+        value: ctx.settings.timeLimitSec,
+        onChange: (sec) => changeLevelRow({ timeLimitSec: sec }),
+      }),
+      radioGroup({
+        name: 'cpu',
+        legend: '컴퓨터 상대',
+        aside: '먼저 빙고하면 이겨요',
+        options: Object.values(CPU_LEVELS).map((level) => ({ value: level.id, label: level.label })),
+        value: ctx.settings.cpuLevel,
+        onChange: (level) => changeLevelRow({ cpuLevel: level }),
+      }),
+      radioGroup({
+        name: 'target',
+        legend: '빙고 목표',
+        aside: '몇 줄을 먼저 만들까요',
+        options: [1, 2, 3].map((n) => ({ value: n, label: `${n}줄` })),
+        value: ctx.settings.targetLines,
+        onChange: (n) => changeLevelRow({ targetLines: n }),
+      }),
+    ],
+  });
+
+  /** 한 번에 고르기: 묶음이면 세 값을 한 번에 저장, "직접"이면 값은 두고 아래 줄로 초점을 옮긴다 */
+  function pickLevel(id) {
+    if (id === 'custom') {
+      customPicked = true;
+      refreshTexts();
+      const time = el.querySelector('input[name="time"]:checked');
+      if (time) time.focus();
+      ctx.ui.announce('아래에서 하나씩 바꿀 수 있어요');
+      return;
+    }
+    customPicked = false;
+    const patch = presetPatch(id);
+    ctx.updateSettings(patch);
+    setRadioValue(el, 'time', patch.timeLimitSec);
+    setRadioValue(el, 'cpu', patch.cpuLevel);
+    setRadioValue(el, 'target', patch.targetLines);
+    refreshTexts();
+    ctx.ui.announce(`난이도 ${levelNote(ctx.settings)}`);
+  }
+
+  /** 답할 시간·컴퓨터·목표 중 하나를 바꾸면 맞는 묶음을 다시 계산한다 */
+  function changeLevelRow(patch) {
+    ctx.updateSettings(patch);
+    setRadioValue(el, 'level', levelId(ctx.settings, customPicked));
+    refreshTexts();
+  }
+
+  // ----- 도움 (접는 묶음, 설계 4.7) -----
+  const hintWarn = warnLine('hint-warn', WARN.hint);
+  const guideWarn = warnLine('guide-warn', WARN.guide);
+  const guideSlot = h('div', { 'data-slot': 'guide' });
+  const helpFold = fold({
+    id: 'help',
+    title: '도움',
+    body: [
+      toggle({
+        id: 'reference-first',
+        label: '기준음 먼저 듣기',
+        checked: ctx.settings.referenceFirst,
+        hint: '코드 앞에 도(C) 소리를 들려줘요.',
+        hintId: 'reference-hint',
+        onChange: (on) => {
+          ctx.updateSettings({ referenceFirst: on });
+          refreshTexts();
+        },
+      }),
+      radioGroup({
+        name: 'always-hint',
+        legend: '판에 힌트 띄우기',
+        options: ALWAYS_HINT_OPTIONS,
+        value: ctx.settings.alwaysHint,
+        describedBy: 'always-hint-desc',
+        after: [h('p', { class: 'field__hint', id: 'always-hint-desc' }, '호출마다 구성음이나 로마숫자를 미리 보여 줘요.'), hintWarn],
+        onChange: (value) => {
+          ctx.updateSettings({ alwaysHint: value });
+          refreshTexts();
+        },
+      }),
+      guideSlot,
+    ],
+  });
+
+  /** 진행 길잡이 줄. 1단계는 꺼진 모양으로 누를 수 없게 그리고, 저장 값은 건드리지 않는다 (F6) */
+  function renderGuide() {
+    const state = guideState(ctx.settings);
+    replace(guideSlot, toggle({
+      id: 'guide-on',
+      label: '진행 길잡이',
+      checked: state.checked,
+      disabled: !state.enabled,
+      hint: state.enabled ? '판의 ii-V-I 묶음에 옅은 테두리를 보여 줘요.' : '2·3단계에서 켤 수 있어요.',
+      hintId: 'guide-hint',
+      after: [guideWarn],
+      onChange: (on) => {
+        ctx.updateSettings({ guideOn: on });
+        refreshTexts();
+      },
+    }));
+  }
+
+  /** 경고 글을 보이고 숨기며, 보일 때만 컨트롤의 설명에 잇는다 (숨긴 글을 읽지 않게) */
+  function setWarn(warnEl, show, controls, baseId) {
+    warnEl.hidden = !show;
+    for (const c of controls) c.setAttribute('aria-describedby', show ? `${baseId} ${warnEl.id}` : baseId);
+  }
+
+  // ----- 아래 막대 (요약 칩 + 시작하기, 설계 4.9) -----
+  const chipButtons = summaryChips(ctx.settings).map((chip) => h('button', {
+    type: 'button',
+    class: 'chip',
+    'data-goto': chip.field,
+    onClick: () => goTo(chip.field),
+  }));
+  const startMain = h('span', { class: 'btn__main' }, '시작하기');
+  const startSub = h('span', { class: 'btn__sub' });
+  const startBtn = h('button', { type: 'button', class: 'btn btn--primary btn--start', 'data-action': 'start', onClick: start }, startMain, startSub);
+  // 막대는 main 안에 둔다: 대화 상자가 열리면 #app에 붙는 inert가 막대에도 걸린다
+  const dock = h('div', { class: 'dock' },
+    h('div', { class: 'dock__inner' },
+      h('div', { class: 'dock__chips', role: 'group', 'aria-label': '지금 설정' }, chipButtons),
+      startBtn));
+
+  const el = h('main', { class: 'screen screen--home' },
+    header,
+    h('p', { class: 'home__lead' }, '코드 소리를 듣고, 내 판에서 그 코드를 찾아 줄을 완성해요.'),
+    ctx.storage.persistent ? null : h('p', { class: 'notice' }, '이 환경에서는 기록이 기기에 저장되지 않아요. 창을 닫으면 기록이 사라져요.'),
+    audioNote,
+    band,
+    lastGame,
+    practice,
+    levelFold.el,
+    helpFold.el,
+    h('footer', { class: 'home__foot' }, `버전 ${ctx.app.version} · 기록은 이 기기에만 저장돼요`),
+    dock);
+
+  /** 글자들을 한꺼번에 새로 쓴다 (설계 5.4) */
+  function refreshTexts() {
+    const s = ctx.settings;
+    keysMeaningEl.textContent = keysMeaning(s.stage, s.keysByStage[s.stage]);
+    levelFold.setValue(levelHeader(s, customPicked));
+    levelNoteEl.textContent = levelNote(s, customPicked);
+    helpFold.setValue(helpHeader(s));
+    setWarn(hintWarn, s.alwaysHint !== 'none', el.querySelectorAll('input[name="always-hint"]'), 'always-hint-desc');
+    const guideInput = el.querySelector('#guide-on');
+    setWarn(guideWarn, guideState(s).checked, guideInput ? [guideInput] : [], 'guide-hint');
+    summaryChips(s).forEach((chip, i) => {
+      chipButtons[i].textContent = chip.text;
+      chipButtons[i].setAttribute('aria-label', chip.label);
+    });
+    startSub.textContent = `${s.stage}단계`;
   }
 
   function refreshAudioNote() {
@@ -3823,166 +5095,124 @@ function homeScreen(ctx) {
     audioNote.hidden = text === '';
   }
 
-  function renderKeys() {
-    const stage = ctx.settings.stage;
-    replace(keysSlot, radioGroup({
-      name: 'keys',
-      legend: '키',
-      options: MODES[stage].keyOptions.map((keys) => ({ value: keys, label: keysLabel(keys) })),
-      value: ctx.settings.keysByStage[stage],
-      onChange: (keys) => {
-        ctx.updateSettings({ keysByStage: { ...ctx.settings.keysByStage, [stage]: keys } });
-        refreshSummary();
-      },
-    }));
+  /** 칩을 누르면 그 설정으로 옮겨 가고 고른 선택지에 초점을 준다 */
+  function goTo(field) {
+    if (['time', 'cpu', 'target'].includes(field) && !levelFold.isOpen) levelFold.setOpen(true);
+    const fieldset = el.querySelector(`fieldset[data-field="${field}"]`);
+    if (!fieldset) return;
+    if (typeof fieldset.scrollIntoView === 'function') {
+      fieldset.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    }
+    const radio = fieldset.querySelector('input:checked') || fieldset.querySelector('input');
+    if (radio) radio.focus({ preventScroll: true });
   }
 
-  function renderGuideToggle() {
-    if (ctx.settings.stage < 2) {
-      replace(guideSlot);
+  // ----- 소리 확인 (설계 4.2) -----
+  function setBand(text, tone) {
+    band.textContent = text;
+    band.hidden = false;
+    if (tone) band.dataset.tone = tone;
+    else delete band.dataset.tone;
+  }
+
+  function clearSoundTimer() {
+    if (soundTimer !== null) ctx.timers.clear(soundTimer);
+    soundTimer = null;
+  }
+
+  async function soundCheck() {
+    if (soundState === 'preparing') return;
+    // 소리 켜기는 누른 순간에 시작해야 한다
+    const unlocking = ctx.audio.unlock();
+    soundState = 'preparing';
+    clearSoundTimer();
+    soundBtn.classList.remove('is-playing');
+    // disabled를 쓰면 키보드 초점이 빠지므로 aria-disabled로 막는다 (설계 7.3)
+    soundBtn.setAttribute('aria-disabled', 'true');
+    setBand(SOUND_TEXT.preparing, null);
+    try {
+      await ctx.waitAudio(unlocking);
+    } finally {
+      if (!destroyed) soundBtn.removeAttribute('aria-disabled');
+    }
+    if (destroyed) return;
+    if (ctx.audio.status === 'unavailable') {
+      soundState = 'unavailable';
+      setBand(SOUND_TEXT.unavailable, 'warn');
       return;
     }
-    replace(guideSlot, toggle({
-      id: 'guide-on',
-      label: '진행 길잡이',
-      checked: ctx.settings.guideOn,
-      hint: '판에서 ii-V-I 묶음에 옅은 테두리를 보여 줘요. 켜면 그 판의 정답은 "힌트 없이 정답"으로 세지 않아요.',
-      onChange: (on) => ctx.updateSettings({ guideOn: on }),
-    }));
+    const ms = ctx.audio.playSoundCheck();
+    soundState = 'played';
+    setBand(SOUND_TEXT.played, 'good');
+    soundBtn.classList.add('is-playing');
+    soundTimer = ctx.timers.set(() => {
+      soundTimer = null;
+      soundBtn.classList.remove('is-playing');
+    }, ms || 2500);
+  }
+
+  // ----- 시작하기 -----
+  function setStartWaiting(waiting) {
+    startMain.textContent = waiting ? '소리 준비 중…' : '시작하기';
+    startSub.hidden = waiting;
+    if (waiting) startBtn.setAttribute('aria-busy', 'true');
+    else startBtn.removeAttribute('aria-busy');
   }
 
   async function start() {
     if (starting) return;
     starting = true;
-    startButton.disabled = true;
+    startBtn.setAttribute('aria-disabled', 'true');
     try {
+      // 반드시 누른 순간에 부른다 (브라우저가 소리를 켜게 하려면)
       await ctx.startGame({
         onWaiting: () => {
-          startButton.textContent = '소리 준비 중…';
+          if (!destroyed) setStartWaiting(true);
         },
       });
     } finally {
       starting = false;
-      startButton.disabled = false;
-      startButton.textContent = '바로 시작';
+      if (!destroyed) {
+        startBtn.removeAttribute('aria-disabled');
+        setStartWaiting(false);
+      }
     }
   }
-
-  async function soundCheck() {
-    const unlocking = ctx.audio.unlock();
-    soundNote.textContent = '소리 준비 중…';
-    await ctx.waitAudio(unlocking);
-    if (destroyed) return;
-    if (ctx.audio.status === 'unavailable') {
-      soundNote.textContent = '이 브라우저에서는 소리를 낼 수 없어요.';
-      return;
-    }
-    ctx.audio.playSoundCheck();
-    soundNote.textContent = '도-미-솔과 Cmaj7이 들리면 준비 끝이에요. 안 들리면 기기 음량과 무음 스위치를 확인해 주세요.';
-  }
-
-  const settingsCard = h('section', { class: 'card', 'aria-labelledby': 'settings-title' },
-    h('h2', { class: 'card__title', id: 'settings-title' }, '설정'),
-    radioGroup({
-      name: 'stage',
-      legend: '단계',
-      options: [1, 2, 3].map((stage) => ({ value: stage, label: `${stage} ${MODES[stage].shortLabel}` })),
-      value: ctx.settings.stage,
-      onChange: (stage) => {
-        ctx.updateSettings({ stage });
-        renderKeys();
-        renderGuideToggle();
-        refreshSummary();
-      },
-    }),
-    stageNote,
-    keysSlot,
-    radioGroup({
-      name: 'time',
-      legend: '제한시간',
-      options: TIME_LIMITS.map((sec) => ({ value: sec, label: timeLabel(sec) })),
-      value: ctx.settings.timeLimitSec,
-      onChange: (sec) => {
-        ctx.updateSettings({ timeLimitSec: sec });
-        refreshSummary();
-      },
-    }),
-    radioGroup({
-      name: 'cpu',
-      legend: '컴퓨터',
-      options: Object.values(CPU_LEVELS).map((level) => ({ value: level.id, label: level.label })),
-      value: ctx.settings.cpuLevel,
-      onChange: (level) => {
-        ctx.updateSettings({ cpuLevel: level });
-        refreshSummary();
-      },
-    }),
-    radioGroup({
-      name: 'target',
-      legend: '목표 줄 수',
-      options: [1, 2, 3].map((n) => ({ value: n, label: `${n}줄` })),
-      value: ctx.settings.targetLines,
-      onChange: (n) => {
-        ctx.updateSettings({ targetLines: n });
-        refreshSummary();
-      },
-    }),
-    toggle({
-      id: 'reference-first',
-      label: '기준음 먼저 듣기',
-      checked: ctx.settings.referenceFirst,
-      hint: '호출마다 도(C) 소리를 먼저 들려줘요.',
-      onChange: (on) => ctx.updateSettings({ referenceFirst: on }),
-    }),
-    radioGroup({
-      name: 'always-hint',
-      legend: '힌트 항상 보이기',
-      options: [
-        { value: 'none', label: '없음' },
-        { value: 'tones', label: '구성음' },
-        { value: 'roman', label: '로마숫자' },
-      ],
-      value: ctx.settings.alwaysHint,
-      hint: '켜면 그 판의 정답은 "힌트 없이 정답"으로 세지 않아요.',
-      onChange: (value) => ctx.updateSettings({ alwaysHint: value }),
-    }),
-    guideSlot);
-
-  const el = h('main', { class: 'screen screen--home' },
-    h('header', { class: 'home__head' },
-      h('p', { class: 'home__eyebrow' }, '소리로 익히는 재즈 화성'),
-      h('h1', { class: 'home__title', tabindex: '-1', 'data-screen-title': '' },
-        ctx.app.name,
-        ctx.app.nameIsProvisional ? h('span', { class: 'tag', title: '이름은 아직 정해지지 않았어요' }, '가칭') : null),
-      h('p', { class: 'home__lead' }, '코드 소리를 듣고 내 판에서 그 코드를 찾아 줄을 완성하세요.')),
-    ctx.storage.persistent ? null : h('p', { class: 'notice' }, '이 환경에서는 기록이 기기에 저장되지 않아요. 창을 닫으면 기록이 사라져요.'),
-    audioNote,
-    h('section', { class: 'home__start' }, startButton, summary),
-    h('nav', { class: 'home__links', 'aria-label': '다른 화면' },
-      h('button', { type: 'button', class: 'btn', onClick: soundCheck }, '소리 확인'),
-      h('button', { type: 'button', class: 'btn', onClick: () => ctx.go('records') }, '기록 보기'),
-      h('button', { type: 'button', class: 'btn', onClick: () => ctx.go('info') }, '규칙 안내')),
-    soundNote,
-    settingsCard,
-    h('footer', { class: 'home__foot' }, `버전 ${ctx.app.version} · 기록은 이 기기에만 저장돼요`));
 
   renderKeys();
-  renderGuideToggle();
-  refreshSummary();
+  renderGuide();
+  refreshTexts();
   refreshAudioNote();
   const stopAudio = ctx.onAudio(refreshAudioNote);
+
+  // 아래 막대 높이를 재서 내용과 짧은 알림이 막대 밑에 깔리지 않게 한다 (설계 3.5)
+  html.classList.add('has-dock');
+  if (typeof ResizeObserver === 'function') {
+    resizeObserver = new ResizeObserver(() => {
+      const height = Math.round(dock.getBoundingClientRect().height);
+      if (height > 0) html.style.setProperty('--dock-h', `${height}px`);
+    });
+    resizeObserver.observe(dock);
+  } else {
+    html.style.setProperty('--dock-h', `${DEFAULT_DOCK_H}px`);
+  }
 
   return {
     el,
     destroy() {
       destroyed = true;
+      clearSoundTimer();
+      if (resizeObserver) resizeObserver.disconnect();
+      resizeObserver = null;
+      html.classList.remove('has-dock');
+      html.style.removeProperty('--dock-h');
       stopAudio();
       ctx.audio.stopAll();
     },
   };
 }
 
-return { settingsSummary, homeScreen };
+return { homeScreen };
 })();
 
 // ---- js/rng.js
@@ -4607,145 +5837,6 @@ class GameRunner {
 }
 
 return { Match, localIso, GameRunner };
-})();
-
-// ---- js/stats.js
-__m["js/stats.js"] = (function () {
-// 지표와 그래프용 계산 (설계 문서 11.2, 11.3)
-
-/** 정답률 = 맞힌 호출 수 ÷ 그 판에서 호출된 수 */
-const accuracy = (rec) => (rec.calls > 0 ? rec.correct / rec.calls : 0);
-
-/** 힌트 없이 맞힌 비율 = 힌트를 쓰지 않고 맞힌 호출 수 ÷ 호출된 수 */
-const noHintRate = (rec) => (rec.calls > 0 ? rec.correctNoHint / rec.calls : 0);
-
-/** 빙고까지 호출 수 = 내가 목표 줄 수를 채운 호출 번호. 못 채운 판은 null */
-function callsToTarget(rec) {
-  const n = rec.myBingoAtCall[rec.targetLines - 1];
-  return Number.isInteger(n) ? n : null;
-}
-
-/** 기록의 날짜 (그 판을 한 기기의 날짜) */
-const dateKey = (rec) => rec.playedAt.slice(0, 10);
-
-const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
-
-/**
- * @param {object} filter { stage, days } days가 0이면 전체 기간
- */
-function filterRecords(records, { stage = null, days = 0, now = new Date() } = {}) {
-  const since = days > 0 ? now.getTime() - days * 24 * 60 * 60 * 1000 : -Infinity;
-  return records.filter((r) => (stage === null || r.stage === stage) && Date.parse(r.playedAt) >= since);
-}
-
-/**
- * 날짜별 평균. 한 점 = 그날 한 판들의 평균.
- * callsToBingo는 목표 1줄인 판만 쓴다 (11.3).
- */
-function dailySeries(records) {
-  const days = new Map();
-  for (const rec of records) {
-    const key = dateKey(rec);
-    if (!days.has(key)) days.set(key, []);
-    days.get(key).push(rec);
-  }
-  return [...days.keys()].sort().map((date) => {
-    const list = days.get(date);
-    const reactions = list.map((r) => r.avgReactionMs).filter((v) => v !== null);
-    const bingoCalls = list.filter((r) => r.targetLines === 1).map(callsToTarget).filter((v) => v !== null);
-    return {
-      date,
-      games: list.length,
-      accuracy: mean(list.map(accuracy)),
-      noHint: mean(list.map(noHintRate)),
-      reactionMs: mean(reactions),
-      reactionGames: reactions.length,
-      callsToBingo: mean(bingoCalls),
-      bingoGames: bingoCalls.length,
-    };
-  });
-}
-
-/** 가장 긴 연승 (시간순. 무승부와 패배는 연승을 끊는다) */
-function longestWinStreak(records) {
-  let best = 0;
-  let run = 0;
-  for (const rec of records) {
-    run = rec.result === 'win' ? run + 1 : 0;
-    if (run > best) best = run;
-  }
-  return best;
-}
-
-/**
- * 최고 기록. records는 한 단계의 기록을 시간순으로 넣는다.
- * fewestCalls는 목표 1줄인 판만 본다.
- */
-function bests(records) {
-  let fewestCalls = null;
-  let bestAccuracy = null;
-  for (const rec of records) {
-    const n = rec.targetLines === 1 ? callsToTarget(rec) : null;
-    if (n !== null && (fewestCalls === null || n < fewestCalls)) fewestCalls = n;
-    const acc = accuracy(rec);
-    if (bestAccuracy === null || acc > bestAccuracy) bestAccuracy = acc;
-  }
-  return {
-    games: records.length,
-    wins: records.filter((r) => r.result === 'win').length,
-    fewestCalls,
-    bestAccuracy,
-    winStreak: longestWinStreak(records),
-  };
-}
-
-/**
- * 이번 판이 깬 개인 최고 기록들. previous는 같은 단계의 이전 기록.
- * 이전 기록이 없으면 비교할 것이 없으므로 빈 목록.
- */
-function newBests(record, previous) {
-  const same = previous.filter((r) => r.stage === record.stage);
-  if (same.length === 0) return [];
-  const before = bests(same);
-  const out = [];
-  const n = record.targetLines === 1 ? callsToTarget(record) : null;
-  if (n !== null && (before.fewestCalls === null || n < before.fewestCalls)) {
-    out.push({ type: 'fewestCalls', value: n, previous: before.fewestCalls });
-  }
-  const acc = accuracy(record);
-  if (acc > before.bestAccuracy) out.push({ type: 'bestAccuracy', value: acc, previous: before.bestAccuracy });
-  const streak = longestWinStreak([...same, record]);
-  if (record.result === 'win' && streak > before.winStreak && streak >= 2) {
-    out.push({ type: 'winStreak', value: streak, previous: before.winStreak });
-  }
-  return out;
-}
-
-/** 약한 코드: 정답률이 낮은 순. minCalled번 이상 호출된 코드만. */
-function weakChords(records, { minCalled = 5, top = 5 } = {}) {
-  const sum = new Map();
-  for (const rec of records) {
-    for (const [id, v] of Object.entries(rec.perChord)) {
-      const slot = sum.get(id) || { id, called: 0, correct: 0 };
-      slot.called += v.called;
-      slot.correct += v.correct;
-      sum.set(id, slot);
-    }
-  }
-  return [...sum.values()]
-    .filter((s) => s.called >= minCalled)
-    .map((s) => ({ ...s, accuracy: s.correct / s.called }))
-    .sort((a, b) => a.accuracy - b.accuracy || b.called - a.called || (a.id < b.id ? -1 : 1))
-    .slice(0, top);
-}
-
-/** 0.826 → '83%' */
-const percentText = (ratio) => (ratio === null || ratio === undefined ? '-' : `${Math.round(ratio * 100)}%`);
-
-/** 4300 → '4.3초' */
-const secondsText = (ms) => (ms === null || ms === undefined ? '-' : `${(ms / 1000).toFixed(1)}초`);
-
-return { accuracy, noHintRate, callsToTarget, dateKey, filterRecords, dailySeries, longestWinStreak, bests, newBests, weakChords, percentText, secondsText };
 })();
 
 // ---- js/ui/boardview.js
@@ -6528,7 +7619,7 @@ return { progressionFigure, showGuide };
 
 // ---- js/ui/info.js
 __m["js/ui/info.js"] = (function () {
-// 규칙 안내와 앱 정보 (설계 문서 3장, 10.2, 9.5)
+// 게임 방법과 앱 정보 (설계 문서 3장, 10.2, 9.5. 제목은 첫화면-개편-설계문서 T28)
 
 const { h } = __m["js/ui/dom.js"];
 const { progressionFigure, showGuide } = __m["js/ui/guide.js"];
@@ -6537,7 +7628,7 @@ function infoScreen(ctx) {
   const el = h('main', { class: 'screen screen--info' },
     h('header', { class: 'page-head' },
       h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onClick: () => ctx.go('home') }, '← 처음'),
-      h('h1', { class: 'page-head__title', tabindex: '-1', 'data-screen-title': '' }, '규칙 안내')),
+      h('h1', { class: 'page-head__title', tabindex: '-1', 'data-screen-title': '' }, '게임 방법')),
 
     h('section', { class: 'card' },
       h('h2', { class: 'card__title' }, '한 판의 흐름'),

@@ -762,16 +762,17 @@ await step('기록: 잘못된 내용을 가져오면 알려 주고 기록은 그
   await flush();
 });
 
-// ===== 6. 규칙 안내 =====
-await step('규칙 안내: 내용과 출처, 처음 안내 다시 보기', async () => {
+// ===== 6. 게임 방법 =====
+await step('게임 방법: 제목, 내용과 출처, 처음 안내 다시 보기', async () => {
   click(buttonByText('처음'));
   assert.equal(app.screen, 'home');
   click(action('info'));
   assert.equal(app.screen, 'info');
-  assertCleanText('규칙 안내 화면');
+  assertCleanText('게임 방법 화면');
+  assert.equal(textOf($('h1', root)), '게임 방법', '제목은 게임 방법 (T28)');
   const text = textOf(root);
   for (const word of ['Salamander', 'Tone.js', 'CC BY 3.0', 'Space', '가칭']) {
-    assert.ok(text.includes(word), `규칙 안내에 "${word}" 가 있어야 해요`);
+    assert.ok(text.includes(word), `게임 방법에 "${word}" 가 있어야 해요`);
   }
   click(buttonByText('처음 안내 다시 보기'));
   assert.ok(modal());

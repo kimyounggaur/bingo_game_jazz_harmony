@@ -1,4 +1,4 @@
-// 규칙 안내와 앱 정보 (설계 문서 3장, 10.2, 9.5)
+// 게임 방법과 앱 정보 (설계 문서 3장, 10.2, 9.5. 제목은 첫화면-개편-설계문서 T28)
 
 import { h } from './dom.js';
 import { progressionFigure, showGuide } from './guide.js';
@@ -7,7 +7,7 @@ export function infoScreen(ctx) {
   const el = h('main', { class: 'screen screen--info' },
     h('header', { class: 'page-head' },
       h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onClick: () => ctx.go('home') }, '← 처음'),
-      h('h1', { class: 'page-head__title', tabindex: '-1', 'data-screen-title': '' }, '규칙 안내')),
+      h('h1', { class: 'page-head__title', tabindex: '-1', 'data-screen-title': '' }, '게임 방법')),
 
     h('section', { class: 'card' },
       h('h2', { class: 'card__title' }, '한 판의 흐름'),
