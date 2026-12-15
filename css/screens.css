@@ -1,86 +1,628 @@
 /* 화면별 배치: 시작, 게임, 결과, 복습, 기록(그래프), 안내 */
 
-/* ===== 시작 화면 ===== */
+/* ===== 시작 화면 (첫화면-개편-설계문서 3~4장, 8.3) ===== */
 
-.home__head {
-  display: grid;
-  gap: 6px;
+.screen--home {
+  max-width: 640px;
+  gap: 14px;
   padding-top: 10px;
-  text-align: center;
+  /* 아래 고정 막대 밑에 바닥글이 깔리지 않게 (설계 3.5) */
+  padding-bottom: calc(var(--dock-h, 136px) + 24px);
+}
+
+/* ----- 머리 줄 ----- */
+
+.home__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home__brand {
+  display: grid;
+  min-width: 0;
 }
 
 .home__eyebrow {
-  font-size: 0.86rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--accent-ink);
 }
 
 .home__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  font-size: clamp(2rem, 9vw, 2.9rem);
+  font-size: 1.45rem;
   font-weight: 900;
-  line-height: 1.15;
   letter-spacing: -0.03em;
+  line-height: 1.2;
 }
 
-.home__title .tag {
-  font-size: 0.8rem;
-  letter-spacing: 0;
+.home__tools {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+
+.iconbtn {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-width: 50px;
+  min-height: 48px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.iconbtn:active:not([aria-disabled="true"]) {
+  background: var(--surface-2);
+}
+
+@media (hover: hover) {
+  .iconbtn:hover:not([aria-disabled="true"]) {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+}
+
+.iconbtn__icon {
+  width: 22px;
+  height: 22px;
+}
+
+.iconbtn__label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.iconbtn.is-playing {
+  color: var(--good);
 }
 
 .home__lead {
-  color: var(--ink-2);
-  max-width: 30em;
-  margin-inline: auto;
-}
-
-.home__start {
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-  padding: 8px 0 2px;
-}
-
-.home__start .btn--xl {
-  width: min(100%, 360px);
-}
-
-.home__summary {
   font-size: 0.92rem;
   color: var(--ink-2);
-  text-align: center;
 }
 
-.home__links {
+/* ----- 소리 확인 띠 ----- */
+
+.home__band {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.92rem;
+}
+
+.home__band[data-tone="good"] {
+  background: var(--good-soft);
+  border-color: var(--good);
+}
+
+.home__band[data-tone="warn"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* ----- 지난 판 한 줄 ----- */
+
+.lastgame {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .lastgame:hover {
+    border-color: var(--line-strong);
+  }
+}
+
+.lastgame__badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lastgame__badge[data-result="win"] {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.lastgame__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.lastgame__more {
+  flex: none;
+  margin-left: auto;
+  color: var(--primary);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ----- 무엇을 연습할까요? (단계 카드) ----- */
+
+.home__group {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
-.home__links .btn {
-  padding-inline: 6px;
+.group__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px;
 }
 
-.home__soundnote {
-  min-height: 1.4em;
-  font-size: 0.9rem;
+.group__title {
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.group__aside {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+.choices {
+  gap: 8px;
+}
+
+.choice__item {
+  position: relative;
+  display: grid;
+}
+
+.choice__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: 40px 1fr 24px;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  pointer-events: none;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.choice__num {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
   color: var(--ink-2);
-  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 900;
 }
 
-.home__soundnote:empty {
-  display: none;
+.choice__name,
+.choice__desc,
+.choice__chips {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.choice__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.choice__desc {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.choice__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.choice__mark {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  color: transparent;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+@media (hover: hover) {
+  .choice__input:hover:not(:checked) + .choice {
+    border-color: var(--line-strong);
+  }
+}
+
+.choice__input:checked + .choice {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.choice__input:checked + .choice .choice__num,
+.choice__input:checked + .choice .choice__mark {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+.choice__input:focus-visible + .choice {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+/* ----- 칸 공통 (뜻 글, legend 옆 작은 글, 경고, 꺼진 스위치) ----- */
+
+.field__meaning {
+  margin-top: -2px;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+.field__legend small {
+  margin-left: 6px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.field__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--accent-ink);
+}
+
+.field__warn-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 0.7rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.field--switch.is-off {
+  opacity: 0.55;
+}
+
+.field--switch.is-off .switch__input,
+.field--switch.is-off .switch__label {
+  cursor: default;
+}
+
+/* ----- 접는 묶음 (난이도, 도움) ----- */
+
+.fold {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.fold__heading {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.fold__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fold__title {
+  flex: none;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.fold__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.fold__arrow {
+  flex: none;
+  color: var(--ink-2);
+  transition: transform 0.15s ease;
+}
+
+.fold[data-open="true"] .fold__arrow {
+  transform: rotate(180deg);
+}
+
+.fold__body {
+  display: grid;
+  gap: 14px;
+  padding: 0 14px 14px;
 }
 
 .home__foot {
-  font-size: 0.82rem;
+  font-size: 0.74rem;
   color: var(--muted);
   text-align: center;
+}
+
+/* ----- 아래 고정 막대: 요약 칩 + 시작하기 (설계 3.5, 4.9) ----- */
+
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.dock__inner {
+  max-width: 640px;
+  margin: 0 auto;
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 0;
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
+}
+
+.dock__chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  /* 칩의 누르는 영역(위아래 6px)이 잘리지 않게 안쪽 여백을 주고 바깥 여백으로 되돌린다 */
+  margin: -6px 0;
+  padding: 6px 2px;
+  overflow-x: auto;
+  justify-content: flex-start;
+  justify-content: safe center;
+  scrollbar-width: none;
+}
+
+.dock__chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 누르는 영역을 위아래로 넓혀 44px로 */
+.chip::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+@media (hover: hover) {
+  button.chip:hover {
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+}
+
+/* 단계 카드 안의 예시 (버튼 아님) */
+.chip--static {
+  min-height: 0;
+  padding: 1px 7px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 0.72rem;
+  cursor: inherit;
+}
+
+.chip--static::after {
+  content: none;
+}
+
+.chip--arrow {
+  padding-inline: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn--start {
+  width: 100%;
+  min-height: 58px;
+  gap: 8px;
+  border-radius: 16px;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.btn--start .btn__sub {
+  display: inline;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* ----- 시작 화면 미디어 쿼리 (설계 8.4) ----- */
+
+@media (max-width: 359px) {
+  .iconbtn {
+    min-width: 44px;
+  }
+
+  .home__title {
+    font-size: 1.3rem;
+  }
+}
+
+/* 휴대폰 가로, 크게 보기: 막대가 화면 절반 가까이 가리지 않게 고정을 풀고 바닥글 위에 둔다 */
+@media (max-height: 520px) {
+  .screen--home {
+    padding-bottom: 48px;
+  }
+
+  .dock {
+    position: static;
+    padding-bottom: 0;
+    border-top: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .dock__inner {
+    padding: 0;
+  }
+
+  .screen--home .home__foot {
+    order: 1;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .lastgame__more {
+    color: var(--focus);
+  }
+}
+
+@media (forced-colors: active) {
+  .choice__input:checked + .choice {
+    outline: 3px solid Highlight;
+  }
+
+  .chip,
+  .fold,
+  .choice {
+    border: 1px solid CanvasText;
+  }
+
+  .choice__mark {
+    color: Canvas;
+  }
+
+  .choice__input:checked + .choice .choice__mark {
+    color: CanvasText;
+  }
 }
 
 /* ===== 게임 화면 ===== */

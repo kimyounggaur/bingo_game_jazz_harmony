@@ -208,11 +208,20 @@ export function createUi(root) {
   };
 }
 
-/** 고를 수 있는 항목 묶음 (라디오 버튼). 화면 낭독기와 키보드가 그대로 동작한다. */
-export function radioGroup({ name, legend, options, value, onChange, hint = null }) {
+/**
+ * 고를 수 있는 항목 묶음 (라디오 버튼). 화면 낭독기와 키보드가 그대로 동작한다.
+ * @param {object} o
+ * @param {string} [o.aside] legend 옆 작은 글
+ * @param {Node} [o.lead] legend 바로 아래에 둘 요소 (뜻 글 등)
+ * @param {string} [o.describedBy] 선택지마다 붙일 aria-describedby
+ * @param {Node[]} [o.after] 선택지 아래에 둘 요소들 (설명, 경고 등)
+ * @param {string} [o.className] fieldset에 더할 클래스
+ */
+export function radioGroup({ name, legend, options, value, onChange, hint = null, aside = null, lead = null, describedBy = null, after = null, className = '' }) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const group = h('fieldset', { class: 'field' },
-    h('legend', { class: 'field__legend' }, legend),
+  const group = h('fieldset', { class: `field ${className}`.trim(), 'data-field': name },
+    h('legend', { class: 'field__legend' }, legend, aside ? h('small', null, aside) : null),
+    lead,
     h('div', { class: 'seg', role: 'presentation' },
       options.map((opt, i) => {
         const id = `${name}-${i}`;
@@ -224,26 +233,140 @@ export function radioGroup({ name, legend, options, value, onChange, hint = null
           value: JSON.stringify(opt.value),
           checked: same(opt.value, value),
           disabled: Boolean(opt.disabled),
+          'aria-describedby': describedBy,
           onChange: () => onChange(opt.value),
         });
         return h('span', { class: 'seg__item' }, input, h('label', { class: 'seg__label', for: id }, opt.label));
       })),
-    hint ? h('p', { class: 'field__hint' }, hint) : null);
+    hint ? h('p', { class: 'field__hint' }, hint) : null,
+    after);
   return group;
 }
 
-/** 켜고 끄는 항목 (체크박스) */
-export function toggle({ id, label, checked, onChange, hint = null }) {
+/**
+ * 켜고 끄는 항목 (체크박스)
+ * @param {object} o
+ * @param {string} [o.hintId] 설명 글의 id (aria-describedby로 이어진다)
+ * @param {string} [o.describedBy] aria-describedby. 없으면 hintId
+ * @param {boolean} [o.disabled] 누를 수 없게 (줄 전체가 흐려진다)
+ * @param {Node[]} [o.after] 설명 아래에 둘 요소들 (경고 등)
+ */
+export function toggle({ id, label, checked, onChange, hint = null, hintId = null, describedBy = null, disabled = false, after = null }) {
   const input = h('input', {
     type: 'checkbox',
     id,
     class: 'switch__input',
     checked: Boolean(checked),
+    disabled: Boolean(disabled),
+    'aria-describedby': describedBy || (hint && hintId ? hintId : null),
     onChange: () => onChange(input.checked),
   });
-  return h('div', { class: 'field field--switch' },
+  return h('div', { class: `field field--switch${disabled ? ' is-off' : ''}` },
     h('div', { class: 'switch' }, input, h('label', { class: 'switch__label', for: id }, label)),
-    hint ? h('p', { class: 'field__hint' }, hint) : null);
+    hint ? h('p', { class: 'field__hint', id: hintId }, hint) : null,
+    after);
+}
+
+/** 조건부 경고 글 한 줄 ("!" 아이콘 + 글). 처음에는 숨겨 둔다. */
+export function warnLine(id, text) {
+  return h('p', { class: 'field__warn', id, hidden: true },
+    h('span', { class: 'field__warn-icon', 'aria-hidden': 'true' }, '!'),
+    h('span', null, text));
+}
+
+/** 접는 묶음. 머리 버튼(aria-expanded)과 몸통(region)을 만든다. */
+export function fold({ id, title, value = '', open = false, body = [] }) {
+  const btnId = `fold-${id}-btn`;
+  const bodyId = `fold-${id}-body`;
+  const valueEl = h('span', { class: 'fold__value' }, value);
+  const head = h('button', {
+    type: 'button',
+    class: 'fold__head',
+    id: btnId,
+    'aria-expanded': String(open),
+    'aria-controls': bodyId,
+    onClick: () => setOpen(head.getAttribute('aria-expanded') !== 'true'),
+  },
+  h('span', { class: 'fold__title' }, title),
+  valueEl,
+  h('span', { class: 'fold__arrow', 'aria-hidden': 'true' }, '▾'));
+  const bodyEl = h('div', { class: 'fold__body', id: bodyId, role: 'region', 'aria-labelledby': btnId, hidden: !open }, body);
+  const el = h('section', { class: 'fold', id: `fold-${id}`, 'data-open': String(open) },
+    h('h2', { class: 'fold__heading' }, head),
+    bodyEl);
+  function setOpen(next) {
+    head.setAttribute('aria-expanded', String(next));
+    el.dataset.open = String(next);
+    bodyEl.hidden = !next;
+  }
+  return {
+    el,
+    head,
+    body: bodyEl,
+    setOpen,
+    get isOpen() {
+      return head.getAttribute('aria-expanded') === 'true';
+    },
+    setValue(text) {
+      valueEl.textContent = text;
+    },
+  };
+}
+
+/** 라디오 묶음의 선택만 바꾼다 (다시 그리지 않아 초점이 유지된다). */
+export function setRadioValue(scope, name, value) {
+  const want = JSON.stringify(value);
+  for (const input of scope.querySelectorAll(`input[name="${name}"]`)) input.checked = input.value === want;
+}
+
+/** 아이콘 + 짧은 라벨 버튼. label은 보이는 글, name은 읽어 줄 이름(label을 포함해야 한다). */
+export function iconButton({ action, label, name, icon, onClick }) {
+  return h('button', {
+    type: 'button',
+    class: 'iconbtn',
+    'data-action': action,
+    'aria-label': name,
+    title: name,
+    onClick,
+  }, icon, h('span', { class: 'iconbtn__label' }, label));
+}
+
+/**
+ * 큰 카드 모양의 라디오 묶음 (첫 화면 단계 카드).
+ * options: [{ value, num, name, badge, desc, examples, examplesLabel, arrows }]
+ * id 규칙은 radioGroup과 같다 (`${name}-${i}`).
+ */
+export function choiceCards({ name, legend, options, value, onChange }) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  return h('fieldset', { class: 'field choices', 'data-field': name },
+    h('legend', { class: 'sr-only' }, legend),
+    options.map((opt, i) => {
+      const id = `${name}-${i}`;
+      const chips = [];
+      opt.examples.forEach((ex, j) => {
+        if (j > 0 && opt.arrows) chips.push(h('span', { class: 'chip chip--static chip--arrow', 'aria-hidden': 'true' }, '→'));
+        chips.push(h('span', { class: 'chip chip--static' }, ex));
+      });
+      return h('span', { class: 'choice__item' },
+        h('input', {
+          type: 'radio',
+          name,
+          id,
+          class: 'choice__input',
+          value: JSON.stringify(opt.value),
+          checked: same(opt.value, value),
+          onChange: () => onChange(opt.value),
+        }),
+        h('label', { class: 'choice', for: id },
+          h('span', { class: 'choice__num', 'aria-hidden': 'true' }, String(opt.num)),
+          h('span', { class: 'choice__name' },
+            h('span', { class: 'sr-only' }, `${opt.num}단계 `),
+            opt.name,
+            opt.badge ? h('span', { class: 'badge' }, opt.badge) : null),
+          h('span', { class: 'choice__desc' }, opt.desc),
+          h('span', { class: 'choice__chips', role: 'group', 'aria-label': opt.examplesLabel }, chips),
+          h('span', { class: 'choice__mark', 'aria-hidden': 'true' }, '✓')));
+    }));
 }
 
 /** 숫자 하나를 크게 보여 주는 칸 */

@@ -724,6 +724,27 @@ h2[tabindex="-1"]:focus-visible {
   padding: 0 14px;
 }
 
+/* 첫 화면의 아래 고정 막대가 있을 때 (첫화면-개편-설계문서 3.5) */
+html.has-dock {
+  /* Tab이나 칩으로 옮겨 간 요소가 막대 밑에 숨지 않게 */
+  scroll-padding-bottom: calc(var(--dock-h, 136px) + 12px);
+}
+
+html.has-dock .toast-box {
+  /* 짧은 알림이 막대를 덮지 않게 */
+  bottom: calc(var(--dock-h, 136px) + 12px);
+}
+
+@media (max-height: 520px) {
+  html.has-dock {
+    scroll-padding-bottom: 0;
+  }
+
+  html.has-dock .toast-box {
+    bottom: 18px;
+  }
+}
+
 .toast {
   max-width: 480px;
   background: var(--ink);

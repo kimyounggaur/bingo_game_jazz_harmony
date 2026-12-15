@@ -144,6 +144,16 @@ const buttonByText = (text, base = document) => {
 const click = (el) => el.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
 const key = (target, init) => target.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
 const modal = () => $('.modal');
+/** 첫 화면처럼 글자가 바뀌어도 깨지지 않게 data-action으로 찾는다 (첫화면-개편-설계문서 11.2) */
+const action = (name, base = document) => {
+  const el = $(`[data-action="${name}"]`, base);
+  assert.ok(el, `data-action="${name}" 버튼이 없어요`);
+  return el;
+};
+const checkedValue = (name) => {
+  const input = $(`input[name="${name}"]:checked`);
+  return input ? JSON.parse(input.value) : null;
+};
 const pickRadio = (name, value) => {
   const input = $$(`input[name="${name}"]`).find((i) => i.value === JSON.stringify(value) || i.value === String(value));
   assert.ok(input, `${name} 에 ${value} 선택지가 없어요`);
@@ -213,7 +223,7 @@ function playToEnd(plan) {
 }
 
 async function startFromHome() {
-  click(buttonByText('바로 시작'));
+  click(action('start'));
   await flush();
 }
 
@@ -236,39 +246,157 @@ await step('처음 열면 시작 화면과 3장면 안내가 보인다', async (
   assert.equal(storage.loadSettings().seen.intro, true, '안내를 본 것이 저장되어야 해요');
 });
 
-await step('시작 화면: 제목, 가칭 표시, 설정 카드', async () => {
+await step('시작 화면: 제목, 설정 이름, 요약 칩, 단계 카드', async () => {
   assertCleanText('시작 화면');
   assert.ok(textOf($('.home__title')).includes('투파이브 빙고'));
-  assert.ok(textOf($('.home__title')).includes('가칭'), '이름이 임시라는 표시가 있어야 해요');
-  for (const name of ['단계', '키', '제한시간', '컴퓨터', '목표 줄 수']) {
-    assert.ok($$('.field__legend, .field__label').some((el) => textOf(el).includes(name)), `설정에 "${name}" 이 있어야 해요`);
+  assert.ok(!textOf($('.home__title')).includes('가칭'), '첫 화면 제목에는 가칭 표시를 두지 않아요 (D6)');
+  for (const name of ['나오는 조(키)', '답할 시간', '컴퓨터 상대', '빙고 목표', '판에 힌트 띄우기']) {
+    assert.ok($$('.field__legend').some((el) => textOf(el).includes(name)), `설정에 "${name}" 이 있어야 해요`);
   }
-  assert.ok(textOf($('.home__summary')).length > 5);
+  assert.deepEqual($$('.chip[data-goto]').map((c) => c.dataset.goto), ['stage', 'keys', 'time', 'cpu', 'target'], '요약 칩 5개');
+  assert.ok($$('.chip[data-goto]').every((c) => c.getAttribute('aria-label') && c.getAttribute('aria-label').startsWith(textOf(c))), '칩의 읽는 이름은 보이는 글로 시작해야 해요');
+  assert.equal(textOf($('.btn__sub', action('start'))), '1단계');
+  assert.ok($('.dock', root) && $('main', root).contains($('.dock')), '아래 막대는 main 안에 있어야 해요');
+  assert.ok(document.documentElement.classList.contains('has-dock'), '첫 화면에서는 has-dock 이 붙어야 해요');
+  // 단계 카드 (C6)
+  const cards = $$('.choice__item');
+  assert.equal(cards.length, 3, '단계 카드 3장');
+  assert.ok(textOf(cards[0]).includes('코드 빙고') && textOf(cards[0]).includes('Cmaj7'), '1단계 카드에 이름과 예시');
+  assert.ok($('.choice__chips[aria-label]', cards[1]).getAttribute('aria-label').includes('순서'), '2단계 예시는 순서로 읽혀야 해요');
+  // 기록이 없을 때 (C12)
+  assert.equal($('.lastgame'), null, '기록이 없으면 지난 판 줄이 없어요');
+  assert.ok(textOf($('.badge', cards[0])).includes('처음이면 여기부터'), '기록이 없으면 1단계 카드에 표가 있어요');
+  // 난이도와 도움 묶음은 접혀 있다
+  assert.equal($('#fold-level-btn').getAttribute('aria-expanded'), 'false');
+  assert.ok($('#fold-level-body').hidden);
+  assert.equal(checkedValue('level'), 'normal', '기본값은 보통으로 보여요');
+  assert.equal(textOf($('#fold-level-btn .fold__value')), '보통');
+  assert.equal(textOf($('#fold-help-btn .fold__value')), '기준음');
 });
 
 await step('시작 화면: 단계를 바꾸면 키 선택지와 길잡이 설정이 바뀌고 저장된다', async () => {
   pickRadio('stage', 2);
   await flush();
   assert.equal(storage.loadSettings().stage, 2);
-  assert.ok(textOf(root).includes('진행 길잡이'), '2단계에서는 진행 길잡이 설정이 보여야 해요');
-  assert.ok(textOf(root).includes('C+F+B♭'), '2단계 키 선택지에 C+F+B♭ 이 있어야 해요');
+  assert.ok(!$('#guide-on').disabled, '2단계에서는 진행 길잡이를 켤 수 있어요');
+  assert.ok($$('[data-field="keys"] .seg__label').some((l) => textOf(l) === 'C + F + B♭'), '2단계 키 선택지에 C + F + B♭ 이 있어야 해요');
+  assert.ok(textOf($('#keys-meaning')).includes('장조 코드가 섞여 나와요'), '키 뜻 글');
+  assert.equal(textOf($('.chip[data-goto="stage"]')), '2단계', '단계 칩');
+  assert.equal(textOf($('.btn__sub', action('start'))), '2단계');
+  // 길잡이를 켜 둔 채로 1단계로 가도 저장 값은 그대로 (C7)
+  const guide = $('#guide-on');
+  guide.checked = true;
+  guide.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(storage.loadSettings().guideOn, true);
+  assert.ok(!$('#guide-warn').hidden, '길잡이를 켜면 경고 글이 보여요');
   pickRadio('stage', 1);
   await flush();
   assert.equal(storage.loadSettings().stage, 1);
-  assert.ok(!textOf(root).includes('진행 길잡이'), '1단계에서는 진행 길잡이 설정이 없어야 해요');
+  const guide1 = $('#guide-on');
+  assert.ok(guide1 && guide1.disabled && !guide1.checked, '1단계에서는 길잡이가 꺼진 모양으로 누를 수 없어요');
+  assert.ok(guide1.closest('.field').classList.contains('is-off'));
+  assert.ok($('#guide-warn').hidden, '1단계에서는 길잡이 경고가 없어요');
+  assert.equal(storage.loadSettings().guideOn, true, '1단계로 바꿔도 길잡이 저장 값은 그대로예요');
+  assert.ok($$('[data-field="keys"] .seg__label').some((l) => textOf(l) === 'C'), '1단계 키 선택지');
+  // 원래대로 끈다
+  pickRadio('stage', 2);
+  await flush();
+  $('#guide-on').checked = false;
+  $('#guide-on').dispatchEvent(new window.Event('change', { bubbles: true }));
+  pickRadio('stage', 1);
+  await flush();
+  assert.equal(storage.loadSettings().guideOn, false);
+});
+
+await step('시작 화면: 난이도 한 번 고르기와 아래 세 줄이 서로 맞춰진다', async () => {
+  // C8: 도전을 고르면 세 값이 한 번에 저장되고 칩이 바뀐다
+  pickRadio('level', 'hard');
+  let s = storage.loadSettings();
+  assert.deepEqual([s.timeLimitSec, s.cpuLevel, s.targetLines], [8, 'hard', 2]);
+  assert.equal(checkedValue('time'), 8);
+  assert.equal(checkedValue('cpu'), 'hard');
+  assert.equal(checkedValue('target'), 2);
+  assert.equal(textOf($('.chip[data-goto="time"]')), '8초');
+  assert.equal(textOf($('.chip[data-goto="target"]')), '목표 2줄');
+  assert.equal(textOf($('#fold-level-btn .fold__value')), '도전');
+  // C9: 한 줄을 바꾸면 맞는 묶음(없으면 직접)으로 다시 계산된다
+  pickRadio('time', 0);
+  assert.equal(storage.loadSettings().timeLimitSec, 0);
+  assert.equal(checkedValue('level'), 'custom', '시간 없음·어려움·2줄은 맞는 묶음이 없어요');
+  assert.equal(textOf($('#fold-level-btn .fold__value')), '직접 조정');
+  assert.ok(textOf($('[data-role="level-note"]')).startsWith('하나씩 고른 설정이에요'));
+  pickRadio('cpu', 'easy');
+  pickRadio('target', 1);
+  assert.equal(checkedValue('level'), 'easy', '시간 없음·쉬움·1줄은 편하게');
+  // "직접"은 값을 바꾸지 않고, 우연히 묶음과 같아져도 직접을 유지한다
+  pickRadio('level', 'custom');
+  assert.equal(checkedValue('level'), 'custom');
+  assert.equal(storage.loadSettings().timeLimitSec, 0);
+  pickRadio('time', 12);
+  assert.equal(checkedValue('level'), 'custom', '직접을 누른 뒤에는 묶음과 같아져도 직접을 유지해요');
+  pickRadio('level', 'normal');
+  s = storage.loadSettings();
+  assert.deepEqual([s.timeLimitSec, s.cpuLevel, s.targetLines], [12, 'easy', 1]);
+  assert.equal(textOf($('.chip[data-goto="time"]')), '12초');
+  // C10: 힌트 띄우기를 켜면 경고가 보이고 컨트롤 설명에 이어진다
+  assert.ok($('#hint-warn').hidden);
+  pickRadio('always-hint', 'tones');
+  assert.ok(!$('#hint-warn').hidden, '힌트를 띄우면 경고 글이 보여요');
+  assert.ok($('input[name="always-hint"]').getAttribute('aria-describedby').includes('hint-warn'));
+  assert.ok(textOf($('#fold-help-btn .fold__value')).includes('구성음 띄우기'));
+  pickRadio('always-hint', 'none');
+  assert.ok($('#hint-warn').hidden);
+  assert.ok(!$('input[name="always-hint"]').getAttribute('aria-describedby').includes('hint-warn'));
+  // 묶음 머리를 누르면 aria-expanded가 바뀐다
+  click($('#fold-help-btn'));
+  assert.equal($('#fold-help-btn').getAttribute('aria-expanded'), 'true');
+  assert.ok(!$('#fold-help-body').hidden);
+  click($('#fold-help-btn'));
+  assert.equal($('#fold-help-btn').getAttribute('aria-expanded'), 'false');
+  assertCleanText('난이도를 바꾼 시작 화면');
+});
+
+await step('시작 화면: 칩을 누르면 그 설정으로 옮겨 가고 초점이 간다', async () => {
+  // C11
+  assert.equal($('#fold-level-btn').getAttribute('aria-expanded'), 'false', '난이도 묶음은 접혀 있어요');
+  click($('.chip[data-goto="cpu"]'));
+  assert.equal($('#fold-level-btn').getAttribute('aria-expanded'), 'true', '난이도 칩은 묶음을 펼쳐요');
+  assert.equal(document.activeElement, $('input[name="cpu"]:checked'), '초점이 컴퓨터 상대의 고른 선택지로 가요');
+  click($('.chip[data-goto="stage"]'));
+  assert.equal(document.activeElement, $('input[name="stage"]:checked'));
+  click($('.chip[data-goto="keys"]'));
+  assert.equal(document.activeElement, $('input[name="keys"]:checked'));
 });
 
 await step('소리 확인 버튼이 소리를 낸다', async () => {
   const before = audio.calls.filter((c) => c === 'soundcheck').length;
-  click(buttonByText('소리 확인'));
+  const btn = action('sound');
+  assert.equal(btn.getAttribute('aria-label'), '소리 확인');
+  click(btn);
+  assert.equal(btn.getAttribute('aria-disabled'), 'true', '준비 중에는 다시 누를 수 없어요');
+  click(btn); // 준비 중에 다시 눌러도 무시
   await flush();
   assert.equal(audio.calls.filter((c) => c === 'soundcheck').length, before + 1);
+  assert.ok(!btn.hasAttribute('aria-disabled'));
+  const band = $('.home__band');
+  assert.ok(!band.hidden && textOf(band).includes('준비 끝'), '소리 확인 띠');
+  assert.ok(btn.classList.contains('is-playing'));
+  clock.advance(2500);
+  assert.ok(!btn.classList.contains('is-playing'), '소리가 끝나면 원래대로');
+  assert.ok(textOf(band).includes('준비 끝'), '띠 글은 남아 있어요');
 });
 
 // ===== 2. 1단계 한 판 =====
-await step('1단계: 바로 시작하면 게임 화면이 열리고 첫 호출이 나온다', async () => {
-  await startFromHome();
+await step('1단계: 시작하기를 누르면 게임 화면이 열리고 첫 호출이 나온다', async () => {
+  // C15: 두 번 빨리 눌러도 게임은 한 번만 열린다
+  const callsBefore = audio.calls.filter((c) => c === 'call').length;
+  const startBtn = action('start');
+  click(startBtn);
+  click(startBtn);
+  await flush();
   assert.equal(app.screen, 'game');
+  assert.equal(audio.calls.filter((c) => c === 'call').length, callsBefore + 1, '게임이 한 번만 열려야 해요');
+  assert.ok(!document.documentElement.classList.contains('has-dock'), '첫 화면을 떠나면 has-dock 을 떼요');
   assertCleanText('게임 화면');
   const { board } = app.currentScreen;
   assert.equal(board.cells.length, 25);
@@ -412,6 +540,13 @@ await step('복습: 틀린 호출 목록과 듣기 버튼', async () => {
 await step('2단계: 처음 시작할 때 진행 규칙 그림을 먼저 보여 준다', async () => {
   click(buttonByText('처음으로'));
   assert.equal(app.screen, 'home');
+  // C13: 한 판을 끝내고 오면 지난 판 한 줄이 보이고 첫 표는 없다
+  const last = $('.lastgame');
+  assert.ok(last, '지난 판 한 줄');
+  assert.ok(textOf(last).includes('1단계') && textOf(last).includes('정답률'), textOf(last));
+  assert.ok(!textOf(last).includes('null'));
+  assert.equal($('.badge'), null, '기록이 생기면 첫 표가 사라져요');
+  assertCleanText('지난 판이 있는 시작 화면');
   pickRadio('stage', 2);
   await flush();
   // 길잡이를 켠다
@@ -422,7 +557,7 @@ await step('2단계: 처음 시작할 때 진행 규칙 그림을 먼저 보여 
     guideToggle.dispatchEvent(new window.Event('change', { bubbles: true }));
   }
   assert.equal(storage.loadSettings().guideOn, true);
-  click(buttonByText('바로 시작'));
+  click(action('start'));
   await flush();
   assert.ok(modal() && $('.rulefig', modal()), '진행 규칙 그림 안내가 떠야 해요');
   click(buttonByText('알겠어요', modal()));
@@ -496,7 +631,7 @@ await step('3단계: 텐션 빼고 듣기 힌트가 있고, 대리 코드 칸도
   await flush();
   pickRadio('time', 0);
   await flush();
-  click(buttonByText('바로 시작'));
+  click(action('start'));
   await flush();
   assert.equal(app.screen, 'game');
   const { match } = app.currentScreen;
@@ -534,14 +669,14 @@ await step('기록: 여러 날의 기록으로 요약과 그래프 3개, 약한 
   await flush();
   for (let i = 0; i < 6; i += 1) {
     clock.skipDays(1);
-    click(buttonByText('바로 시작'));
+    click(action('start'));
     await flush();
     assert.equal(app.screen, 'game');
     playToEnd((n) => ((n + i) % 4 === 0 ? 'wrong' : 'correct'));
     assert.equal(app.screen, 'result');
     click(buttonByText('처음으로'));
   }
-  click(buttonByText('기록 보기'));
+  click(action('records'));
   assert.equal(app.screen, 'records');
   await flush();
   assertCleanText('기록 화면');
@@ -631,7 +766,7 @@ await step('기록: 잘못된 내용을 가져오면 알려 주고 기록은 그
 await step('규칙 안내: 내용과 출처, 처음 안내 다시 보기', async () => {
   click(buttonByText('처음'));
   assert.equal(app.screen, 'home');
-  click(buttonByText('규칙 안내'));
+  click(action('info'));
   assert.equal(app.screen, 'info');
   assertCleanText('규칙 안내 화면');
   const text = textOf(root);
@@ -666,6 +801,7 @@ await step('저장소를 못 쓰는 환경: 알림을 보여 주고 앱은 그�
   if (modal()) click(buttonByText('건너뛰기', modal()));
   await flush();
   assert.equal(app2.screen, 'home');
+  assert.ok($('.dock', root2) && $('[data-action="start"]', root2), '저장소를 못 써도 첫 화면에 아래 막대가 있어요');
   root2.remove();
 });
 
