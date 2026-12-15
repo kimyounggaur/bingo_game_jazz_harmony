@@ -14,6 +14,7 @@
   --primary: #1f3a6e;
   --primary-hover: #17305c;
   --primary-ink: #ffffff;
+  --primary-soft: #dbe4f5;
   --accent: #c27a12;
   --accent-ink: #7a4a05;
   --accent-soft: #f6e4bd;
@@ -44,6 +45,7 @@
     --primary: #3d6cc4;
     --primary-hover: #4a78d0;
     --primary-ink: #ffffff;
+    --primary-soft: #22304d;
     --accent: #e8a33a;
     --accent-ink: #f3c477;
     --accent-soft: #43361c;
@@ -142,6 +144,9 @@ h2[tabindex="-1"]:focus-visible {
   max-width: 720px;
   margin: 0 auto;
   padding: 20px 14px 48px;
+  /* 휴대폰 가로에서 노치 밑으로 내용이 들어가지 않게 (viewport-fit=cover) */
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
   display: grid;
   gap: 16px;
 }
@@ -280,6 +285,13 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 초점이 빠지지 않게 disabled 대신 aria-disabled로 막는 버튼 (첫화면-개편-설계문서 7.3) */
+.btn[aria-disabled="true"],
+.iconbtn[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }
@@ -424,8 +436,13 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .seg__label {
-  display: grid;
-  place-items: center;
+  /* ✓가 글자 왼쪽에 붙고 높이가 바뀌지 않게 (첫화면-개편-설계문서 8.2) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   min-height: 42px;
   padding: 4px 6px;
   border-radius: 10px;
@@ -446,9 +463,10 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .seg__input:checked + .seg__label::before {
-  content: "✓ ";
-  color: var(--primary);
+  content: "✓";
+  flex: none;
   font-size: 0.8em;
+  color: var(--primary);
 }
 
 @media (prefers-color-scheme: dark) {

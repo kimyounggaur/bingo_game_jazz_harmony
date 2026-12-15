@@ -124,7 +124,7 @@ ${toneLicense}
 ${audioLicense}`.replace(/--/g, '- -');
 const notice = `<!--\n${noticeText}\n-->`;
 // 글자 인코딩 선언(meta charset)이 파일 앞쪽 1024바이트 안에 있어야 하므로, 긴 주석은 그 뒤에 둔다
-html = replaceOnce(html, /<meta name="viewport"[^>]*>\r?\n/, `<meta name="viewport" content="width=device-width, initial-scale=1">\n${notice}\n`, 'viewport');
+html = replaceOnce(html, /<meta name="viewport"[^>]*>\r?\n/, `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n${notice}\n`, 'viewport');
 
 for (const left of ['href="css/', 'src="js/', "from './"]) {
   if (html.includes(left)) throw new Error(`한 파일 버전에 바깥 파일 참조가 남았다: ${left}`);

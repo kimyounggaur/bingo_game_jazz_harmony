@@ -25,6 +25,13 @@ export const TIMING = {
 
 export const TIME_LIMITS = [0, 12, 8, 5]; // 0 = 제한 없음
 
+// 첫 화면 난이도 묶음 (첫화면-개편-설계문서 4.6). 저장하지 않고 세 값과 비교만 한다.
+export const HOME_PRESETS = [
+  { id: 'easy',   label: '편하게', timeLimitSec: 0,  cpuLevel: 'easy', targetLines: 1 },
+  { id: 'normal', label: '보통',   timeLimitSec: 12, cpuLevel: 'easy', targetLines: 1 },
+  { id: 'hard',   label: '도전',   timeLimitSec: 8,  cpuLevel: 'hard', targetLines: 2 },
+];
+
 // 컴퓨터 수준 (설계 7장)
 export const CPU_LEVELS = {
   easy:   { id: 'easy',   label: '쉬움',   hitRate: 0.75, strategy: 'random' },
