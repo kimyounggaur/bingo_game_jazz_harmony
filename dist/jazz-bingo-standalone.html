@@ -440,8 +440,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   --lift-sm: 0 3px 0;
   --shadow: none;
 
-  /* 글꼴 (설계 3.5). 본문은 기기 글꼴 */
-  --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+  /* 글꼴 (설계 3.5). 본문은 기기 글꼴. ♭♯ 두 글자만 JB Music으로 그린다 (unicode-range, 설계 D7) */
+  --font: 'JB Music', "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
     "Noto Sans KR", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
   --font-display: 'JB Jua', var(--font);
   --font-chord: 'JB Fredoka', 'JB Music', var(--font);
@@ -1799,6 +1799,12 @@ button.cell:active:not(.is-marked) {
   font-size: 10px;
   bottom: 2px;
   left: 2px;
+}
+
+/* 비교 판: 판 위 빙고 선이 코드 이름을 덮지 않게 이름을 선 위에 둔다. 선은 칸 사이 틈에서 이어져 보인다 */
+.board--compare .cell__name {
+  position: relative;
+  z-index: 1;
 }
 
 /* 비교 판의 빙고 줄 칸: 빛 바탕 (게임-리마스터-설계문서 4.7). 끝난 판이라 톡 움직임은 없다 */

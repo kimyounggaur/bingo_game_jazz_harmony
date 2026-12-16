@@ -99,8 +99,8 @@
   --lift-sm: 0 3px 0;
   --shadow: none;
 
-  /* 글꼴 (설계 3.5). 본문은 기기 글꼴 */
-  --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+  /* 글꼴 (설계 3.5). 본문은 기기 글꼴. ♭♯ 두 글자만 JB Music으로 그린다 (unicode-range, 설계 D7) */
+  --font: 'JB Music', "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
     "Noto Sans KR", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
   --font-display: 'JB Jua', var(--font);
   --font-chord: 'JB Fredoka', 'JB Music', var(--font);
