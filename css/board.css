@@ -105,7 +105,10 @@ button.cell:active:not(.is-marked) {
   box-shadow: 0 1px 0 var(--rim);
 }
 
+/* 판 위 빙고 선이 코드 이름을 덮지 않게 이름을 선 위에 둔다. 선은 칸 사이 틈에서 이어져 보인다 */
 .cell__name {
+  position: relative;
+  z-index: 1;
   white-space: nowrap;
 }
 
@@ -335,12 +338,6 @@ button.cell:active:not(.is-marked) {
   font-size: 10px;
   bottom: 2px;
   left: 2px;
-}
-
-/* 비교 판: 판 위 빙고 선이 코드 이름을 덮지 않게 이름을 선 위에 둔다. 선은 칸 사이 틈에서 이어져 보인다 */
-.board--compare .cell__name {
-  position: relative;
-  z-index: 1;
 }
 
 /* 비교 판의 빙고 줄 칸: 빛 바탕 (게임-리마스터-설계문서 4.7). 끝난 판이라 톡 움직임은 없다 */

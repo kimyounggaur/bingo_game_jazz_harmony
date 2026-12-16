@@ -11,7 +11,7 @@ function append(el, children) {
   }
 }
 
-function setProps(el, props, isSvg) {
+function setProps(el, props) {
   for (const [key, value] of Object.entries(props)) {
     if (value === null || value === undefined || value === false) continue;
     if (key === 'class') el.setAttribute('class', value);
@@ -22,7 +22,6 @@ function setProps(el, props, isSvg) {
     } else if (key.startsWith('on') && typeof value === 'function') {
       el.addEventListener(key.slice(2).toLowerCase(), value);
     } else if (value === true) el.setAttribute(key, '');
-    else if (isSvg) el.setAttribute(key, String(value));
     else el.setAttribute(key, String(value));
   }
 }
@@ -33,7 +32,7 @@ function setProps(el, props, isSvg) {
  */
 export function h(tag, props = null, ...children) {
   const el = document.createElement(tag);
-  if (props) setProps(el, props, false);
+  if (props) setProps(el, props);
   append(el, children);
   return el;
 }
@@ -41,7 +40,7 @@ export function h(tag, props = null, ...children) {
 /** SVG 요소 하나를 만든다. */
 export function svg(tag, attrs = null, ...children) {
   const el = document.createElementNS(SVG_NS, tag);
-  if (attrs) setProps(el, attrs, true);
+  if (attrs) setProps(el, attrs);
   append(el, children);
   return el;
 }
@@ -57,6 +56,11 @@ export function replace(node, ...children) {
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export function visibleFocusables(container) {
+  return [...container.querySelectorAll(FOCUSABLE)]
+    .filter((el) => !el.hidden && !(typeof el.closest === 'function' && el.closest('[hidden]')));
+}
 
 /**
  * 화면 공통 기능: 대화 상자, 짧은 알림, 화면 낭독기용 안내.
@@ -123,7 +127,7 @@ export function createUi(root) {
         return;
       }
       if (e.key !== 'Tab') return;
-      const items = [...dialog.querySelectorAll(FOCUSABLE)];
+      const items = visibleFocusables(dialog);
       if (items.length === 0) {
         e.preventDefault();
         return;
@@ -176,7 +180,9 @@ export function createUi(root) {
     root.setAttribute('inert', '');
     document.addEventListener('keydown', onDocKey, true);
     document.body.appendChild(backdrop);
-    const target = dialog.querySelector('[data-autofocus]') || dialog.querySelector('.modal__title');
+    const auto = dialog.querySelector('[data-autofocus]');
+    const autoVisible = auto && !auto.hidden && !(typeof auto.closest === 'function' && auto.closest('[hidden]'));
+    const target = (autoVisible ? auto : null) || dialog.querySelector('.modal__title');
     if (target) target.focus();
     return api;
   }

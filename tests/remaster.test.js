@@ -314,7 +314,7 @@ function sfxClock() {
   };
 }
 
-function sfxTone(clock, { withSynth = true } = {}) {
+function sfxTone(clock, { withSynth = true, withPolySynth = true } = {}) {
   const log = [];
   class Node {
     constructor() {
@@ -333,9 +333,24 @@ function sfxTone(clock, { withSynth = true } = {}) {
     releaseAll() {}
   }
   class PolySynth extends Node {
+    constructor(voice, options = {}) {
+      super();
+      this.voice = voice;
+      this.options = options;
+      this.oscType = options.oscillator?.type ?? 'triangle';
+      this.envelope = options.envelope ?? {};
+      this.maxPolyphony = 32;
+      log.push(['new-sfx-polysynth', this.oscType, this.envelope]);
+    }
+    set(patch = {}) {
+      if (patch.oscillator?.type) this.oscType = patch.oscillator.type;
+    }
     triggerAttack(notes) { log.push(['poly', notes]); }
     triggerRelease() {}
-    releaseAll() {}
+    triggerAttackRelease(note, dur, time) {
+      log.push(['sfx', note, dur, time, this.oscType, this.volume.value, this.envelope.sustain]);
+    }
+    releaseAll(time) { log.push(['sfx-releaseAll', time]); }
   }
   class Synth extends Node {
     constructor(options) {
@@ -344,18 +359,19 @@ function sfxTone(clock, { withSynth = true } = {}) {
       log.push(['new-synth', options.oscillator.type]);
     }
     triggerAttackRelease(note, dur, time) { log.push(['sfx', note, dur, time, this.oscillator.type, this.volume.value]); }
+    releaseAll(time) { log.push(['sfx-releaseAll', time]); }
   }
   let state = 'suspended';
   const tone = {
     log,
     Sampler,
-    PolySynth,
     Limiter: Node,
     now: () => clock.now / 1000,
     start: async () => { state = 'running'; },
     getContext: () => ({ state }),
   };
   if (withSynth) tone.Synth = Synth;
+  if (withPolySynth) tone.PolySynth = PolySynth;
   return tone;
 }
 
@@ -374,6 +390,13 @@ test('U6 playSfx: 설정 끔, 소리 켜기 전, Tone.js·신스 없음, 예약�
   await a.unlock();
   assert.equal(a.playSfx('ding'), false);
   assert.equal(sfxCount(noSynth), 0);
+
+  // PolySynth 없음
+  const noPoly = sfxTone(clockA, { withPolySynth: false });
+  const b = createAudio({ tone: noPoly, embedded: null, timers: clockA.timers });
+  await b.unlock();
+  assert.equal(b.playSfx('ding'), false);
+  assert.equal(sfxCount(noPoly), 0);
 
   const clock = sfxClock();
   const tone = sfxTone(clock);
@@ -398,30 +421,42 @@ test('U6 playSfx: 설정 끔, 소리 켜기 전, Tone.js·신스 없음, 예약�
   // stopAll 뒤(정답 처리 순간)에는 낸다
   audio.stopAll();
   assert.equal(audio.playSfx('tada'), true);
+  clock.advance(500);
 });
 
-test('U6 playSfx: 켜져 있으면 띵은 사인파 2음, 따라란은 삼각파 4음, -14dB', async () => {
+test('U6 playSfx: 켜져 있으면 띵은 사인파 2음, 따라란은 삼각파 4음, -14dB, stopAll로 중단 가능', async () => {
   const { createAudio } = await import('../js/audio.js');
   const clock = sfxClock();
   const tone = sfxTone(clock);
   const audio = createAudio({ tone, embedded: null, timers: clock.timers });
   await audio.unlock();
   assert.equal(audio.playSfx('ding'), true);
+  clock.advance(200);
   const ding = tone.log.filter((e) => e[0] === 'sfx');
   assert.deepEqual(ding.map((e) => e[1]), ['A5', 'E6']);
-  assert.ok(ding.every((e) => e[4] === 'sine' && e[5] === -14 && e[2] === 0.12));
+  assert.ok(ding.every((e) => e[4] === 'sine' && e[5] === -14 && e[2] === 0.12 && e[6] > 0));
   assert.ok(Math.abs(ding[1][3] - ding[0][3] - 0.07) < 1e-9, '두 음 사이 0.07초');
 
-  assert.equal(tone.log.filter((e) => e[0] === 'new-synth').length, 1);
+  assert.equal(tone.log.filter((e) => e[0] === 'new-sfx-polysynth').length, 1);
   tone.log.length = 0;
   assert.equal(audio.playSfx('tada'), true);
+  clock.advance(400);
   const tada = tone.log.filter((e) => e[0] === 'sfx');
   assert.deepEqual(tada.map((e) => e[1]), ['C5', 'E5', 'G5', 'C6']);
   assert.ok(tada.every((e) => e[4] === 'triangle'));
   assert.deepEqual(tada.map((e) => e[2]), [0.12, 0.12, 0.12, 0.2], '마지막 음만 0.2초');
-  assert.equal(tone.log.filter((e) => e[0] === 'new-synth').length, 0, '신스는 한 번만 만든다');
+  assert.equal(tone.log.filter((e) => e[0] === 'new-sfx-polysynth').length, 0, '신스는 한 번만 만든다');
   // 피아노 소리를 건드리지 않는다
   assert.equal(tone.log.filter((e) => e[0] === 'piano' || e[0] === 'poly').length, 0);
+
+  // stopAll 시 남은 예약 음이 취소되고 releaseAll이 호출된다
+  tone.log.length = 0;
+  assert.equal(audio.playSfx('tada'), true);
+  clock.advance(100);
+  audio.stopAll();
+  clock.advance(500);
+  assert.deepEqual(tone.log.filter((e) => e[0] === 'sfx').map((e) => e[1]), ['C5', 'E5']);
+  assert.ok(tone.log.some((e) => e[0] === 'sfx-releaseAll'));
 });
 
 // ---- U5 toneDiff (G6) ----
@@ -445,9 +480,35 @@ test('U5 toneDiff: 다른 이름의 같은 음(E♭와 D♯, C♭와 B)은 같�
 
 test('U5 diffText: "같은 음 · 정답에만 · 누른 코드에만", 빈 쪽은 뺀다 (T39)', async () => {
   const { diffText } = await import('../js/ui/review.js');
+  const { CHORDS } = await import('../js/theory.js');
   assert.equal(diffText(['D', 'F', 'A', 'C'], ['F', 'A', 'C', 'E']), '같은 음: F, A, C · 정답에만: D · 누른 코드에만: E');
   assert.equal(diffText(['C', 'E', 'G', 'B'], ['C', 'E', 'G', 'Bb']), '같은 음: C, E, G · 정답에만: B · 누른 코드에만: B♭');
   assert.equal(diffText(['C', 'E'], ['D', 'F']), '정답에만: C, E · 누른 코드에만: D, F');
+  assert.equal(
+    diffText(CHORDS.Db7.notes, CHORDS.Dm7.notes, { onlyALabel: '들린 소리에만' }),
+    '같은 음: F · 들린 소리에만: D♭, A♭, C♭ · 누른 코드에만: D, A, C',
+  );
+});
+
+test('visibleFocusables: hidden 자신과 hidden 조상 안의 요소를 제외한다', async () => {
+  const { visibleFocusables } = await import('../js/ui/dom.js');
+  const makeEl = (id, { hidden = false, hiddenAncestor = false } = {}) => ({
+    id,
+    hidden,
+    closest(sel) {
+      return sel === '[hidden]' && hiddenAncestor ? { hidden: true } : null;
+    },
+  });
+  const a = makeEl('a');
+  const b = makeEl('b', { hidden: true });
+  const c = makeEl('c', { hiddenAncestor: true });
+  const d = makeEl('d');
+  const container = {
+    querySelectorAll() {
+      return [a, b, c, d];
+    },
+  };
+  assert.deepEqual(visibleFocusables(container).map((el) => el.id), ['a', 'd']);
 });
 
 test('numberParts: "89%" → ["89", "%"], "3.2초" → ["3.2", "초"], 숫자가 아니면 그대로', async () => {

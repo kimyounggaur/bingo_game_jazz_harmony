@@ -35,6 +35,7 @@ export function createBoardView({ board, variant = 'main', showNames = true, onP
   let marks = new Array(board.length).fill(false);
   let focusIndex = 0;
   const cells = [];
+  const flashTimers = new Map();
 
   function cellLabel(i) {
     const row = Math.floor(i / SIZE) + 1;
@@ -139,11 +140,17 @@ export function createBoardView({ board, variant = 'main', showNames = true, onP
     const cell = cells[i];
     if (!cell) return;
     const cls = `is-${kind}`;
+    const key = `${i}:${cls}`;
+    if (flashTimers.has(key)) clearTimeout(flashTimers.get(key));
     cell.classList.remove(cls);
     // 같은 반응을 연달아 보여도 다시 움직이도록 한 번 비운다
     void cell.offsetWidth;
     cell.classList.add(cls);
-    setTimeout(() => cell.classList.remove(cls), 900);
+    const id = setTimeout(() => {
+      flashTimers.delete(key);
+      cell.classList.remove(cls);
+    }, 900);
+    flashTimers.set(key, id);
   }
 
   function drawLine(lineIndex, cls) {

@@ -122,7 +122,7 @@ export function weakChords(records, { minCalled = 5, top = 5 } = {}) {
   return [...sum.values()]
     .filter((s) => s.called >= minCalled)
     .map((s) => ({ ...s, accuracy: s.correct / s.called }))
-    .sort((a, b) => a.accuracy - b.accuracy || b.called - a.called || (a.id < b.id ? -1 : 1))
+    .sort((a, b) => a.accuracy - b.accuracy || b.called - a.called || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .slice(0, top);
 }
 

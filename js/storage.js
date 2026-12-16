@@ -3,7 +3,7 @@
 // 나중에 계정 저장을 붙일 때는 이 모듈만 바꾸면 된다.
 
 import { CPU_LEVELS, DEFAULT_SETTINGS, STORAGE, TIME_LIMITS } from './config.js';
-import { CHORDS } from './theory.js';
+import { CHORDS, KEYS } from './theory.js';
 import { MODES } from './modes.js';
 
 const RESULTS = ['win', 'lose', 'draw'];
@@ -53,7 +53,7 @@ export function sanitizeRecord(raw) {
     if (!isInt(raw[key]) || raw[key] < 0 || raw[key] > 25) return null;
   }
   if (raw.calls < 1 || raw.correct + raw.wrong + raw.timeout !== raw.calls || raw.correctNoHint > raw.correct) return null;
-  if (!Array.isArray(raw.keys) || raw.keys.length === 0 || raw.keys.some((k) => typeof k !== 'string')) return null;
+  if (!Array.isArray(raw.keys) || raw.keys.length === 0 || raw.keys.some((k) => typeof k !== 'string' || !Object.hasOwn(KEYS, k))) return null;
 
   const perChord = {};
   if (isObj(raw.perChord)) {
@@ -70,7 +70,7 @@ export function sanitizeRecord(raw) {
     id: raw.id,
     playedAt: raw.playedAt,
     stage: raw.stage,
-    keys: raw.keys.slice(0, 5).map((k) => k.slice(0, 3)),
+    keys: [...new Set(raw.keys)].slice(0, 5),
     timeLimitSec: TIME_LIMITS.includes(raw.timeLimitSec) ? raw.timeLimitSec : 0,
     cpuLevel: Object.hasOwn(CPU_LEVELS, raw.cpuLevel) ? raw.cpuLevel : 'easy',
     targetLines: [1, 2, 3].includes(raw.targetLines) ? raw.targetLines : 1,
@@ -92,7 +92,7 @@ export function sanitizeRecord(raw) {
   };
 }
 
-const byPlayedAt = (a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt) || (a.id < b.id ? -1 : 1);
+const byPlayedAt = (a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** 기록 목록을 정리한다: 깨진 것과 같은 id를 빼고, 시간순으로 놓고, 한도까지만 남긴다. */
 export function sanitizeRecords(list, max = STORAGE.maxRecords) {
@@ -236,12 +236,12 @@ export function createStorage(backend = defaultBackend()) {
     } catch {
       return { ok: false, message: '파일을 읽을 수 없어요. 이 앱에서 내보낸 파일인지 확인해 주세요.' };
     }
+    if (isObj(data) && isInt(data.schemaVersion) && data.schemaVersion > STORAGE.schemaVersion) {
+      return { ok: false, message: '더 새로운 버전에서 내보낸 파일이라 읽을 수 없어요.' };
+    }
     const list = Array.isArray(data) ? data : (isObj(data) ? data.records : null);
     if (!Array.isArray(list)) {
       return { ok: false, message: '이 파일에는 기록이 들어 있지 않아요.' };
-    }
-    if (isObj(data) && isInt(data.schemaVersion) && data.schemaVersion > STORAGE.schemaVersion) {
-      return { ok: false, message: '더 새로운 버전에서 내보낸 파일이라 읽을 수 없어요.' };
     }
     const incoming = sanitizeRecords(list, Infinity);
     const current = loadRecords();

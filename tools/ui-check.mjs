@@ -571,6 +571,57 @@ await step('1단계: 나가기는 확인을 묻고, 계속하기와 Esc(본문 �
   assert.equal(app.screen, 'game');
 });
 
+await step('1단계: 재개 대기 중 처리 타이머 만료와 나가기→계속하기가 꼬이지 않는다', async () => {
+  const { match, runner, board } = app.currentScreen;
+  if (runner.state === 'calling') clock.advance(CALL_MS + 5);
+  assert.equal(runner.state, 'answering');
+  const good = candidateCells(match.myBoard, match.myMarks, match.current.card, match.mode);
+  const wrong = match.myBoard.findIndex((id, i) => !match.myMarks[i] && !good.includes(i));
+  click(board.cells[wrong]);
+  assert.equal(runner.state, 'resolving');
+
+  // resolving 중 일시정지 → 계속하기 대기 중 #afterResolve 만료
+  key(document.body, { key: 'Escape' });
+  assert.ok(modal(), '처리 중 일시정지 모달');
+  const origUnlock = audio.unlock;
+  try {
+    let release1;
+    audio.unlock = () => new Promise((resolve) => {
+      release1 = () => resolve(true);
+    });
+    click(buttonByText('계속하기', modal()));
+    assert.equal(modal(), null);
+    clock.advance(5000);
+    assert.equal(runner.state, 'paused');
+    assert.equal(modal(), null, '재개 대기 중에는 모달이 중복으로 열리면 안 돼요');
+    release1();
+    await flush();
+    assert.equal(runner.state, 'calling');
+    assert.equal(modal(), null);
+
+    // 재개 대기 중 나가기 → 계속하기 교착 방지
+    clock.advance(CALL_MS + 5);
+    assert.equal(runner.state, 'answering');
+    key(document.body, { key: 'Escape' });
+    let release2;
+    audio.unlock = () => new Promise((resolve) => {
+      release2 = () => resolve(true);
+    });
+    click(buttonByText('계속하기', modal()));
+    click(buttonByText('나가기'));
+    assert.ok(modal() && textOf(modal()).includes('그만둘까요'));
+    audio.unlock = origUnlock;
+    click(buttonByText('계속하기', modal()));
+    release2();
+    await flush();
+    assert.equal(modal(), null);
+    assert.ok(!runner.isPaused);
+    assert.equal(runner.state, 'calling');
+  } finally {
+    audio.unlock = origUnlock;
+  }
+});
+
 let firstRecord = null;
 await step('1단계: 끝까지 하면 축하 창이 뜨고, 결과 보기(Esc)로 결과 화면이 열리고 기록이 저장된다', async () => {
   const { runner } = app.currentScreen;

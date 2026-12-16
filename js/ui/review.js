@@ -21,11 +21,11 @@ function bigTile(chord, kind) {
 }
 
 /** "같은 음: F, A, C · 정답에만: D · 누른 코드에만: E" (빈 쪽은 뺀다, T39) */
-export function diffText(answerNotes, pressedNotes) {
+export function diffText(answerNotes, pressedNotes, { onlyALabel = '정답에만' } = {}) {
   const d = toneDiff(answerNotes, pressedNotes);
   return [
     d.same.length ? `같은 음: ${d.same.join(', ')}` : null,
-    d.onlyA.length ? `정답에만: ${d.onlyA.join(', ')}` : null,
+    d.onlyA.length ? `${onlyALabel}: ${d.onlyA.join(', ')}` : null,
     d.onlyB.length ? `누른 코드에만: ${d.onlyB.join(', ')}` : null,
   ].filter(Boolean).join(' · ');
 }
@@ -72,7 +72,11 @@ export function reviewScreen(ctx) {
     const answerRoman = romanText(answer.id, keys);
     const pressedRoman = pressed ? romanText(pressed.id, keys) : '';
     const otherAnswers = answers.filter((label) => label !== answer.label);
-    const diff = pressed ? diffText(answer.notes, pressed.notes) : '';
+    const diff = pressed
+      ? diffText(heardDiffers ? entry.sound.notes : answer.notes, pressed.notes, {
+        onlyALabel: heardDiffers ? '들린 소리에만' : '정답에만',
+      })
+      : '';
 
     const listen = (label, onPlay) => h('button', {
       type: 'button',

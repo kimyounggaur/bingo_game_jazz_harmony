@@ -55,6 +55,21 @@ export function createAudio({
   let loadError = null;
   let loadTimer = null;
   const pending = new Set(); // 예약한 타이머
+  const sfxPending = new Set(); // 효과음 예약 타이머
+
+  function clearSfxTimers() {
+    for (const id of sfxPending) timers.clear(id);
+    sfxPending.clear();
+  }
+
+  function afterSfx(ms, fn) {
+    const id = timers.set(() => {
+      sfxPending.delete(id);
+      fn();
+    }, ms);
+    sfxPending.add(id);
+    return id;
+  }
 
   function setStatus(next) {
     if (status === next) return;
@@ -217,8 +232,9 @@ export function createAudio({
   function stopAll() {
     for (const id of pending) timers.clear(id);
     pending.clear();
+    clearSfxTimers();
     if (!Tone) return;
-    for (const inst of [sampler, synth]) {
+    for (const inst of [sampler, synth, sfxSynth]) {
       if (!inst) continue;
       try {
         inst.releaseAll(Tone.now());
@@ -304,7 +320,7 @@ export function createAudio({
   }
 
   // 효과음: 맞히면 띵, 내 빙고 줄이 새로 생기면 따라란 (게임-리마스터-설계문서 6장, 부록 B.4)
-  // 파일 없이 Tone.Synth로 만든다. 피아노보다 확실히 작게(-14dB) 리미터 출력에 잇는다.
+  // 파일 없이 PolySynth(Tone.Synth)로 만든다. 피아노보다 확실히 작게(-14dB) 리미터 출력에 잇는다.
   let sfxSynth = null;
   const SFX = {
     ding: { type: 'sine', notes: [['A5', 0], ['E6', 0.07]], dur: 0.12 },
@@ -320,24 +336,35 @@ export function createAudio({
    */
   function playSfx(name, { enabled = true } = {}) {
     const sfx = SFX[name];
-    if (!enabled || !sfx || !Tone || !unlocked || typeof Tone.Synth !== 'function') return false;
+    if (!enabled || !sfx || !Tone || !unlocked || typeof Tone.Synth !== 'function' || typeof Tone.PolySynth !== 'function') return false;
     if (pending.size > 0) return false; // 코드·진행 소리가 예약돼 있으면 버린다
     try {
+      clearSfxTimers();
       if (!sfxSynth) {
-        sfxSynth = new Tone.Synth({
+        sfxSynth = new Tone.PolySynth(Tone.Synth, {
           oscillator: { type: sfx.type },
-          envelope: { attack: 0.005, decay: 0.15, sustain: 0, release: 0.1 },
+          envelope: { attack: 0.005, decay: 0.15, sustain: 0.15, release: 0.1 },
         });
+        sfxSynth.maxPolyphony = 8;
         sfxSynth.volume.value = -14;
         sfxSynth.connect(getOutput());
+      } else if (typeof sfxSynth.set === 'function') {
+        sfxSynth.set({ oscillator: { type: sfx.type } });
       }
-      if (sfxSynth.oscillator) sfxSynth.oscillator.type = sfx.type;
-      const t = Tone.now() + 0.01;
       sfx.notes.forEach(([note, at], i) => {
         const last = i === sfx.notes.length - 1;
-        sfxSynth.triggerAttackRelease(note, last && sfx.lastDur ? sfx.lastDur : sfx.dur, t + at);
+        const dur = last && sfx.lastDur ? sfx.lastDur : sfx.dur;
+        const offsetMs = Math.round(at * 1000);
+        const playNote = () => {
+          try {
+            sfxSynth.triggerAttackRelease(note, dur, Tone.now());
+          } catch { /* 정리된 뒤 호출 무시 */ }
+        };
+        if (offsetMs <= 0) playNote();
+        else afterSfx(offsetMs, playNote);
       });
     } catch {
+      clearSfxTimers();
       return false;
     }
     return true;

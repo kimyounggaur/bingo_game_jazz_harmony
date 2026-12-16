@@ -19,7 +19,6 @@ function heardText(entry) {
   return '';
 }
 
-/** 게임 부제 (설계 8장 T1): "C·F키 · 12초 · 목표 1줄" */
 /**
  * 안내 문구 조각을 문장으로 잇는다. 뒤에 조각이 더 있는데 문장 끝 부호(. ! ? …)로 끝나지 않으면 마침표를 붙인다.
  * 예: ['✕ 시간 초과! 정답은 Em7', '컴퓨터가 빙고를 만들었어요.'] → '✕ 시간 초과! 정답은 Em7. 컴퓨터가 빙고를 만들었어요.'
@@ -31,6 +30,7 @@ export function joinFeedback(parts) {
     .join(' ');
 }
 
+/** 게임 부제 (설계 8장 T1): "C·F키 · 12초 · 목표 1줄" */
 export function gameSubtitle(config) {
   const keys = config.keys.map((k) => (KEYS[k] ? KEYS[k].label : k)).join('·');
   const time = config.timeLimitSec > 0 ? `${config.timeLimitSec}초` : '시간 제한 없음';
@@ -103,6 +103,7 @@ export function gameScreen(ctx, { config, seed }) {
   let destroyed = false;
   let exitIntent = false;
   let resuming = false;
+  let resumeToken = 0;
   let lastResumeMode = 'replay';
   let pauseModal = null;
   let celebrateModal = null;
@@ -414,7 +415,7 @@ export function gameScreen(ctx, { config, seed }) {
     hintEl.textContent = '';
 
     const newLines = result.my.newBingoLines;
-    if (newLines.length > 0) lastBingoLine = newLines[newLines.length - 1];
+    if (newLines.length > 0) lastBingoLine = newLines[0];
     // 효과음: 내 빙고 줄이 새로 생기면 따라란, 아니면 맞혔을 때 띵 (6장). 일시정지 중이나 판이 끝난 뒤에는 내지 않는다
     const sfx = newLines.length > 0 ? 'tada' : result.outcome === 'correct' ? 'ding' : null;
     if (sfx && !runner.isPaused && runner.state !== 'ended' && typeof ctx.audio.playSfx === 'function') {
@@ -426,12 +427,15 @@ export function gameScreen(ctx, { config, seed }) {
     const names = progression.chords.map((id) => CHORDS[id].label).join(' → ');
     setStatus(`ii → V → I · ${names}`, 'good');
     clearSounding();
-    const steps = [0, 1000, 2000];
+    let offsetMs = 0;
     progression.cells.forEach((cell, i) => {
-      if (steps[i] === 0) board.setSounding(cell);
-      else soundingTimers.push(ctx.timers.set(() => board.setSounding(cell), steps[i]));
+      const startMs = offsetMs;
+      if (startMs === 0) board.setSounding(cell);
+      else soundingTimers.push(ctx.timers.set(() => board.setSounding(cell), startMs));
+      const sec = TIMING.progressionSec[i] ?? TIMING.progressionSec[TIMING.progressionSec.length - 1];
+      offsetMs += sec * 1000;
     });
-    soundingTimers.push(ctx.timers.set(() => board.setSounding(null), 3900));
+    soundingTimers.push(ctx.timers.set(() => board.setSounding(null), Math.max(0, offsetMs - 100)));
   }
 
   function closePauseModal() {
@@ -444,22 +448,32 @@ export function gameScreen(ctx, { config, seed }) {
 
   async function resume() {
     if (resuming) return;
-    resuming = true;
     closePauseModal();
     exitIntent = false;
+    const token = ++resumeToken;
+    resuming = true;
     try {
       // iOS Safari 등에서 앱 전환 후 중단된 AudioContext를 사용자 제스처 시점에 다시 켠다
       const unlocking = ctx.audio.unlock();
       await ctx.waitAudio(unlocking);
-      if (destroyed || runner.state === 'quit' || runner.state === 'ended' || exitIntent) return;
-      runner.resume();
-      board.focus();
-    } finally {
+      if (destroyed || token !== resumeToken || runner.state === 'quit' || runner.state === 'ended' || exitIntent) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        resuming = false;
+        if (!runner.isPaused) runner.pause();
+        else onPaused({ resumeMode: lastResumeMode });
+        return;
+      }
       resuming = false;
+      runner.resume();
+      if (!destroyed && runner.state !== 'ended' && runner.state !== 'quit') board.focus();
+    } finally {
+      if (token === resumeToken) resuming = false;
     }
   }
 
   function leave() {
+    resumeToken += 1;
+    resuming = false;
     closePauseModal();
     runner.quit();
     ctx.go('home');
@@ -467,6 +481,7 @@ export function gameScreen(ctx, { config, seed }) {
 
   function onPaused({ resumeMode } = {}) {
     if (resumeMode) lastResumeMode = resumeMode;
+    if (resuming && !exitIntent) return;
     stopTimerUi();
     clearSounding();
     if (noteTimer !== null) {
@@ -508,6 +523,12 @@ export function gameScreen(ctx, { config, seed }) {
   }
 
   function requestPause() {
+    if (resuming) {
+      resumeToken += 1;
+      resuming = false;
+      onPaused({ resumeMode: lastResumeMode });
+      return;
+    }
     if (runner.isPaused) return;
     runner.pause();
   }
@@ -517,6 +538,8 @@ export function gameScreen(ctx, { config, seed }) {
       ctx.go('home');
       return;
     }
+    resumeToken += 1;
+    resuming = false;
     exitIntent = true;
     if (runner.isPaused) {
       closePauseModal();
@@ -599,6 +622,13 @@ export function gameScreen(ctx, { config, seed }) {
     board,
     onKey,
     onHide() {
+      if (resuming) {
+        resumeToken += 1;
+        resuming = false;
+        if (!runner.isPaused) runner.pause();
+        else onPaused({ resumeMode: lastResumeMode });
+        return;
+      }
       if (['calling', 'answering', 'resolving'].includes(runner.state)) requestPause();
     },
     shown() {
@@ -608,6 +638,8 @@ export function gameScreen(ctx, { config, seed }) {
     },
     destroy() {
       destroyed = true;
+      resumeToken += 1;
+      resuming = false;
       if (celebrateModal) {
         const m = celebrateModal;
         celebrateModal = null;

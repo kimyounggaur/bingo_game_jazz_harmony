@@ -954,7 +954,7 @@ h2[tabindex="-1"]:focus-visible {
   content: "✓";
   flex: none;
   font-size: 0.8em;
-  color: var(--primary-rim);
+  color: var(--celebrate);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1569,7 +1569,10 @@ button.cell:active:not(.is-marked) {
   box-shadow: 0 1px 0 var(--rim);
 }
 
+/* 판 위 빙고 선이 코드 이름을 덮지 않게 이름을 선 위에 둔다. 선은 칸 사이 틈에서 이어져 보인다 */
 .cell__name {
+  position: relative;
+  z-index: 1;
   white-space: nowrap;
 }
 
@@ -1799,12 +1802,6 @@ button.cell:active:not(.is-marked) {
   font-size: 10px;
   bottom: 2px;
   left: 2px;
-}
-
-/* 비교 판: 판 위 빙고 선이 코드 이름을 덮지 않게 이름을 선 위에 둔다. 선은 칸 사이 틈에서 이어져 보인다 */
-.board--compare .cell__name {
-  position: relative;
-  z-index: 1;
 }
 
 /* 비교 판의 빙고 줄 칸: 빛 바탕 (게임-리마스터-설계문서 4.7). 끝난 판이라 톡 움직임은 없다 */
@@ -2117,7 +2114,7 @@ button.cell:active:not(.is-marked) {
 .lastgame__more {
   flex: none;
   margin-left: auto;
-  color: var(--primary);
+  color: var(--celebrate);
   font-weight: 800;
   white-space: nowrap;
 }
@@ -3126,8 +3123,9 @@ html.tiles-plain .legend {
   .game__board {
     grid-area: board;
     justify-self: center;
-    width: min(640px, calc(100vh - 150px));
-    min-width: 360px;
+    width: min(100%, 640px, calc(100vh - 150px));
+    max-width: 100%;
+    min-width: min(100%, 360px);
   }
 
   .screen--game .board-plate {
@@ -4948,7 +4946,7 @@ __m["js/storage.js"] = (function () {
 // 나중에 계정 저장을 붙일 때는 이 모듈만 바꾸면 된다.
 
 const { CPU_LEVELS, DEFAULT_SETTINGS, STORAGE, TIME_LIMITS } = __m["js/config.js"];
-const { CHORDS } = __m["js/theory.js"];
+const { CHORDS, KEYS } = __m["js/theory.js"];
 const { MODES } = __m["js/modes.js"];
 
 const RESULTS = ['win', 'lose', 'draw'];
@@ -4998,7 +4996,7 @@ function sanitizeRecord(raw) {
     if (!isInt(raw[key]) || raw[key] < 0 || raw[key] > 25) return null;
   }
   if (raw.calls < 1 || raw.correct + raw.wrong + raw.timeout !== raw.calls || raw.correctNoHint > raw.correct) return null;
-  if (!Array.isArray(raw.keys) || raw.keys.length === 0 || raw.keys.some((k) => typeof k !== 'string')) return null;
+  if (!Array.isArray(raw.keys) || raw.keys.length === 0 || raw.keys.some((k) => typeof k !== 'string' || !Object.hasOwn(KEYS, k))) return null;
 
   const perChord = {};
   if (isObj(raw.perChord)) {
@@ -5015,7 +5013,7 @@ function sanitizeRecord(raw) {
     id: raw.id,
     playedAt: raw.playedAt,
     stage: raw.stage,
-    keys: raw.keys.slice(0, 5).map((k) => k.slice(0, 3)),
+    keys: [...new Set(raw.keys)].slice(0, 5),
     timeLimitSec: TIME_LIMITS.includes(raw.timeLimitSec) ? raw.timeLimitSec : 0,
     cpuLevel: Object.hasOwn(CPU_LEVELS, raw.cpuLevel) ? raw.cpuLevel : 'easy',
     targetLines: [1, 2, 3].includes(raw.targetLines) ? raw.targetLines : 1,
@@ -5037,7 +5035,7 @@ function sanitizeRecord(raw) {
   };
 }
 
-const byPlayedAt = (a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt) || (a.id < b.id ? -1 : 1);
+const byPlayedAt = (a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** 기록 목록을 정리한다: 깨진 것과 같은 id를 빼고, 시간순으로 놓고, 한도까지만 남긴다. */
 function sanitizeRecords(list, max = STORAGE.maxRecords) {
@@ -5181,12 +5179,12 @@ function createStorage(backend = defaultBackend()) {
     } catch {
       return { ok: false, message: '파일을 읽을 수 없어요. 이 앱에서 내보낸 파일인지 확인해 주세요.' };
     }
+    if (isObj(data) && isInt(data.schemaVersion) && data.schemaVersion > STORAGE.schemaVersion) {
+      return { ok: false, message: '더 새로운 버전에서 내보낸 파일이라 읽을 수 없어요.' };
+    }
     const list = Array.isArray(data) ? data : (isObj(data) ? data.records : null);
     if (!Array.isArray(list)) {
       return { ok: false, message: '이 파일에는 기록이 들어 있지 않아요.' };
-    }
-    if (isObj(data) && isInt(data.schemaVersion) && data.schemaVersion > STORAGE.schemaVersion) {
-      return { ok: false, message: '더 새로운 버전에서 내보낸 파일이라 읽을 수 없어요.' };
     }
     const incoming = sanitizeRecords(list, Infinity);
     const current = loadRecords();
@@ -5277,6 +5275,21 @@ function createAudio({
   let loadError = null;
   let loadTimer = null;
   const pending = new Set(); // 예약한 타이머
+  const sfxPending = new Set(); // 효과음 예약 타이머
+
+  function clearSfxTimers() {
+    for (const id of sfxPending) timers.clear(id);
+    sfxPending.clear();
+  }
+
+  function afterSfx(ms, fn) {
+    const id = timers.set(() => {
+      sfxPending.delete(id);
+      fn();
+    }, ms);
+    sfxPending.add(id);
+    return id;
+  }
 
   function setStatus(next) {
     if (status === next) return;
@@ -5439,8 +5452,9 @@ function createAudio({
   function stopAll() {
     for (const id of pending) timers.clear(id);
     pending.clear();
+    clearSfxTimers();
     if (!Tone) return;
-    for (const inst of [sampler, synth]) {
+    for (const inst of [sampler, synth, sfxSynth]) {
       if (!inst) continue;
       try {
         inst.releaseAll(Tone.now());
@@ -5526,7 +5540,7 @@ function createAudio({
   }
 
   // 효과음: 맞히면 띵, 내 빙고 줄이 새로 생기면 따라란 (게임-리마스터-설계문서 6장, 부록 B.4)
-  // 파일 없이 Tone.Synth로 만든다. 피아노보다 확실히 작게(-14dB) 리미터 출력에 잇는다.
+  // 파일 없이 PolySynth(Tone.Synth)로 만든다. 피아노보다 확실히 작게(-14dB) 리미터 출력에 잇는다.
   let sfxSynth = null;
   const SFX = {
     ding: { type: 'sine', notes: [['A5', 0], ['E6', 0.07]], dur: 0.12 },
@@ -5542,24 +5556,35 @@ function createAudio({
    */
   function playSfx(name, { enabled = true } = {}) {
     const sfx = SFX[name];
-    if (!enabled || !sfx || !Tone || !unlocked || typeof Tone.Synth !== 'function') return false;
+    if (!enabled || !sfx || !Tone || !unlocked || typeof Tone.Synth !== 'function' || typeof Tone.PolySynth !== 'function') return false;
     if (pending.size > 0) return false; // 코드·진행 소리가 예약돼 있으면 버린다
     try {
+      clearSfxTimers();
       if (!sfxSynth) {
-        sfxSynth = new Tone.Synth({
+        sfxSynth = new Tone.PolySynth(Tone.Synth, {
           oscillator: { type: sfx.type },
-          envelope: { attack: 0.005, decay: 0.15, sustain: 0, release: 0.1 },
+          envelope: { attack: 0.005, decay: 0.15, sustain: 0.15, release: 0.1 },
         });
+        sfxSynth.maxPolyphony = 8;
         sfxSynth.volume.value = -14;
         sfxSynth.connect(getOutput());
+      } else if (typeof sfxSynth.set === 'function') {
+        sfxSynth.set({ oscillator: { type: sfx.type } });
       }
-      if (sfxSynth.oscillator) sfxSynth.oscillator.type = sfx.type;
-      const t = Tone.now() + 0.01;
       sfx.notes.forEach(([note, at], i) => {
         const last = i === sfx.notes.length - 1;
-        sfxSynth.triggerAttackRelease(note, last && sfx.lastDur ? sfx.lastDur : sfx.dur, t + at);
+        const dur = last && sfx.lastDur ? sfx.lastDur : sfx.dur;
+        const offsetMs = Math.round(at * 1000);
+        const playNote = () => {
+          try {
+            sfxSynth.triggerAttackRelease(note, dur, Tone.now());
+          } catch { /* 정리된 뒤 호출 무시 */ }
+        };
+        if (offsetMs <= 0) playNote();
+        else afterSfx(offsetMs, playNote);
       });
     } catch {
+      clearSfxTimers();
       return false;
     }
     return true;
@@ -5619,7 +5644,7 @@ function append(el, children) {
   }
 }
 
-function setProps(el, props, isSvg) {
+function setProps(el, props) {
   for (const [key, value] of Object.entries(props)) {
     if (value === null || value === undefined || value === false) continue;
     if (key === 'class') el.setAttribute('class', value);
@@ -5630,7 +5655,6 @@ function setProps(el, props, isSvg) {
     } else if (key.startsWith('on') && typeof value === 'function') {
       el.addEventListener(key.slice(2).toLowerCase(), value);
     } else if (value === true) el.setAttribute(key, '');
-    else if (isSvg) el.setAttribute(key, String(value));
     else el.setAttribute(key, String(value));
   }
 }
@@ -5641,7 +5665,7 @@ function setProps(el, props, isSvg) {
  */
 function h(tag, props = null, ...children) {
   const el = document.createElement(tag);
-  if (props) setProps(el, props, false);
+  if (props) setProps(el, props);
   append(el, children);
   return el;
 }
@@ -5649,7 +5673,7 @@ function h(tag, props = null, ...children) {
 /** SVG 요소 하나를 만든다. */
 function svg(tag, attrs = null, ...children) {
   const el = document.createElementNS(SVG_NS, tag);
-  if (attrs) setProps(el, attrs, true);
+  if (attrs) setProps(el, attrs);
   append(el, children);
   return el;
 }
@@ -5665,6 +5689,11 @@ function replace(node, ...children) {
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function visibleFocusables(container) {
+  return [...container.querySelectorAll(FOCUSABLE)]
+    .filter((el) => !el.hidden && !(typeof el.closest === 'function' && el.closest('[hidden]')));
+}
 
 /**
  * 화면 공통 기능: 대화 상자, 짧은 알림, 화면 낭독기용 안내.
@@ -5731,7 +5760,7 @@ function createUi(root) {
         return;
       }
       if (e.key !== 'Tab') return;
-      const items = [...dialog.querySelectorAll(FOCUSABLE)];
+      const items = visibleFocusables(dialog);
       if (items.length === 0) {
         e.preventDefault();
         return;
@@ -5784,7 +5813,9 @@ function createUi(root) {
     root.setAttribute('inert', '');
     document.addEventListener('keydown', onDocKey, true);
     document.body.appendChild(backdrop);
-    const target = dialog.querySelector('[data-autofocus]') || dialog.querySelector('.modal__title');
+    const auto = dialog.querySelector('[data-autofocus]');
+    const autoVisible = auto && !auto.hidden && !(typeof auto.closest === 'function' && auto.closest('[hidden]'));
+    const target = (autoVisible ? auto : null) || dialog.querySelector('.modal__title');
     if (target) target.focus();
     return api;
   }
@@ -5997,7 +6028,7 @@ function statTile(label, value, note = null) {
     note ? h('div', { class: 'stat__note' }, note) : null);
 }
 
-return { h, svg, clear, replace, createUi, radioGroup, toggle, warnLine, fold, setRadioValue, iconButton, choiceCards, numberParts, statTile };
+return { h, svg, clear, replace, visibleFocusables, createUi, radioGroup, toggle, warnLine, fold, setRadioValue, iconButton, choiceCards, numberParts, statTile };
 })();
 
 // ---- js/stats.js
@@ -6126,7 +6157,7 @@ function weakChords(records, { minCalled = 5, top = 5 } = {}) {
   return [...sum.values()]
     .filter((s) => s.called >= minCalled)
     .map((s) => ({ ...s, accuracy: s.correct / s.called }))
-    .sort((a, b) => a.accuracy - b.accuracy || b.called - a.called || (a.id < b.id ? -1 : 1))
+    .sort((a, b) => a.accuracy - b.accuracy || b.called - a.called || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .slice(0, top);
 }
 
@@ -7424,6 +7455,7 @@ function createBoardView({ board, variant = 'main', showNames = true, onPress = 
   let marks = new Array(board.length).fill(false);
   let focusIndex = 0;
   const cells = [];
+  const flashTimers = new Map();
 
   function cellLabel(i) {
     const row = Math.floor(i / SIZE) + 1;
@@ -7528,11 +7560,17 @@ function createBoardView({ board, variant = 'main', showNames = true, onPress = 
     const cell = cells[i];
     if (!cell) return;
     const cls = `is-${kind}`;
+    const key = `${i}:${cls}`;
+    if (flashTimers.has(key)) clearTimeout(flashTimers.get(key));
     cell.classList.remove(cls);
     // 같은 반응을 연달아 보여도 다시 움직이도록 한 번 비운다
     void cell.offsetWidth;
     cell.classList.add(cls);
-    setTimeout(() => cell.classList.remove(cls), 900);
+    const id = setTimeout(() => {
+      flashTimers.delete(key);
+      cell.classList.remove(cls);
+    }, 900);
+    flashTimers.set(key, id);
   }
 
   function drawLine(lineIndex, cls) {
@@ -7727,17 +7765,6 @@ const CELEBRATE_LINES = {
 };
 
 /**
- * 끝난 판으로 축하 창의 글과 표정을 고른다 (4.5 표).
- * @param {object} options
- * @param {{result: 'win'|'lose'|'draw', reason: 'target'|'deck', atCall: number, myMarked?: number, cpuMarked?: number}} options.outcome
- *   ended 이벤트 값. 표시 칸 수가 있으면 줄 수가 같은 판에서 승패 이유로 쓴다
- * @param {{myBingos: number, cpuBingos: number}} options.record 같은 이벤트의 기록
- * @param {number|null} [options.lastLine] 이긴 판에서 마지막으로 생긴 내 빙고 줄 번호
- * @param {number} [options.target] 목표 줄 수
- * @returns {{title: string, tone: 'celebrate'|'plain', text: string, mood: string, line: string|null, confetti: number}}
- *   confetti는 색종이 조각 수 (0이면 없음)
- */
-/**
  * 카드를 다 불러 끝난 판의 설명. 빙고 줄 수가 같으면 표시한 칸 수로 승패를 정하므로 (judge.decideOutcome)
  * 그 이유와 칸 수를 같이 쓴다. 칸 수를 모르면 줄 수만 쓴다.
  */
@@ -7750,6 +7777,17 @@ function deckText(outcome, record, tail) {
     + `나 ${outcome.myMarked}칸 · 말랑이 ${outcome.cpuMarked}칸으로 ${tail}`;
 }
 
+/**
+ * 끝난 판으로 축하 창의 글과 표정을 고른다 (4.5 표).
+ * @param {object} options
+ * @param {{result: 'win'|'lose'|'draw', reason: 'target'|'deck', atCall: number, myMarked?: number, cpuMarked?: number}} options.outcome
+ *   ended 이벤트 값. 표시 칸 수가 있으면 줄 수가 같은 판에서 승패 이유로 쓴다
+ * @param {{myBingos: number, cpuBingos: number}} options.record 같은 이벤트의 기록
+ * @param {number|null} [options.lastLine] 이긴 판에서 마지막으로 생긴 내 빙고 줄 번호
+ * @param {number} [options.target] 목표 줄 수
+ * @returns {{title: string, tone: 'celebrate'|'plain', text: string, mood: string, line: string|null, confetti: number}}
+ *   confetti는 색종이 조각 수 (0이면 없음)
+ */
 function celebrationFor({ outcome, record, lastLine = null, target = 1 }) {
   const n = outcome.atCall;
   if (outcome.reason === 'deck') {
@@ -7864,7 +7902,6 @@ function heardText(entry) {
   return '';
 }
 
-/** 게임 부제 (설계 8장 T1): "C·F키 · 12초 · 목표 1줄" */
 /**
  * 안내 문구 조각을 문장으로 잇는다. 뒤에 조각이 더 있는데 문장 끝 부호(. ! ? …)로 끝나지 않으면 마침표를 붙인다.
  * 예: ['✕ 시간 초과! 정답은 Em7', '컴퓨터가 빙고를 만들었어요.'] → '✕ 시간 초과! 정답은 Em7. 컴퓨터가 빙고를 만들었어요.'
@@ -7876,6 +7913,7 @@ function joinFeedback(parts) {
     .join(' ');
 }
 
+/** 게임 부제 (설계 8장 T1): "C·F키 · 12초 · 목표 1줄" */
 function gameSubtitle(config) {
   const keys = config.keys.map((k) => (KEYS[k] ? KEYS[k].label : k)).join('·');
   const time = config.timeLimitSec > 0 ? `${config.timeLimitSec}초` : '시간 제한 없음';
@@ -7948,6 +7986,7 @@ function gameScreen(ctx, { config, seed }) {
   let destroyed = false;
   let exitIntent = false;
   let resuming = false;
+  let resumeToken = 0;
   let lastResumeMode = 'replay';
   let pauseModal = null;
   let celebrateModal = null;
@@ -8259,7 +8298,7 @@ function gameScreen(ctx, { config, seed }) {
     hintEl.textContent = '';
 
     const newLines = result.my.newBingoLines;
-    if (newLines.length > 0) lastBingoLine = newLines[newLines.length - 1];
+    if (newLines.length > 0) lastBingoLine = newLines[0];
     // 효과음: 내 빙고 줄이 새로 생기면 따라란, 아니면 맞혔을 때 띵 (6장). 일시정지 중이나 판이 끝난 뒤에는 내지 않는다
     const sfx = newLines.length > 0 ? 'tada' : result.outcome === 'correct' ? 'ding' : null;
     if (sfx && !runner.isPaused && runner.state !== 'ended' && typeof ctx.audio.playSfx === 'function') {
@@ -8271,12 +8310,15 @@ function gameScreen(ctx, { config, seed }) {
     const names = progression.chords.map((id) => CHORDS[id].label).join(' → ');
     setStatus(`ii → V → I · ${names}`, 'good');
     clearSounding();
-    const steps = [0, 1000, 2000];
+    let offsetMs = 0;
     progression.cells.forEach((cell, i) => {
-      if (steps[i] === 0) board.setSounding(cell);
-      else soundingTimers.push(ctx.timers.set(() => board.setSounding(cell), steps[i]));
+      const startMs = offsetMs;
+      if (startMs === 0) board.setSounding(cell);
+      else soundingTimers.push(ctx.timers.set(() => board.setSounding(cell), startMs));
+      const sec = TIMING.progressionSec[i] ?? TIMING.progressionSec[TIMING.progressionSec.length - 1];
+      offsetMs += sec * 1000;
     });
-    soundingTimers.push(ctx.timers.set(() => board.setSounding(null), 3900));
+    soundingTimers.push(ctx.timers.set(() => board.setSounding(null), Math.max(0, offsetMs - 100)));
   }
 
   function closePauseModal() {
@@ -8289,22 +8331,32 @@ function gameScreen(ctx, { config, seed }) {
 
   async function resume() {
     if (resuming) return;
-    resuming = true;
     closePauseModal();
     exitIntent = false;
+    const token = ++resumeToken;
+    resuming = true;
     try {
       // iOS Safari 등에서 앱 전환 후 중단된 AudioContext를 사용자 제스처 시점에 다시 켠다
       const unlocking = ctx.audio.unlock();
       await ctx.waitAudio(unlocking);
-      if (destroyed || runner.state === 'quit' || runner.state === 'ended' || exitIntent) return;
-      runner.resume();
-      board.focus();
-    } finally {
+      if (destroyed || token !== resumeToken || runner.state === 'quit' || runner.state === 'ended' || exitIntent) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        resuming = false;
+        if (!runner.isPaused) runner.pause();
+        else onPaused({ resumeMode: lastResumeMode });
+        return;
+      }
       resuming = false;
+      runner.resume();
+      if (!destroyed && runner.state !== 'ended' && runner.state !== 'quit') board.focus();
+    } finally {
+      if (token === resumeToken) resuming = false;
     }
   }
 
   function leave() {
+    resumeToken += 1;
+    resuming = false;
     closePauseModal();
     runner.quit();
     ctx.go('home');
@@ -8312,6 +8364,7 @@ function gameScreen(ctx, { config, seed }) {
 
   function onPaused({ resumeMode } = {}) {
     if (resumeMode) lastResumeMode = resumeMode;
+    if (resuming && !exitIntent) return;
     stopTimerUi();
     clearSounding();
     if (noteTimer !== null) {
@@ -8353,6 +8406,12 @@ function gameScreen(ctx, { config, seed }) {
   }
 
   function requestPause() {
+    if (resuming) {
+      resumeToken += 1;
+      resuming = false;
+      onPaused({ resumeMode: lastResumeMode });
+      return;
+    }
     if (runner.isPaused) return;
     runner.pause();
   }
@@ -8362,6 +8421,8 @@ function gameScreen(ctx, { config, seed }) {
       ctx.go('home');
       return;
     }
+    resumeToken += 1;
+    resuming = false;
     exitIntent = true;
     if (runner.isPaused) {
       closePauseModal();
@@ -8444,6 +8505,13 @@ function gameScreen(ctx, { config, seed }) {
     board,
     onKey,
     onHide() {
+      if (resuming) {
+        resumeToken += 1;
+        resuming = false;
+        if (!runner.isPaused) runner.pause();
+        else onPaused({ resumeMode: lastResumeMode });
+        return;
+      }
       if (['calling', 'answering', 'resolving'].includes(runner.state)) requestPause();
     },
     shown() {
@@ -8453,6 +8521,8 @@ function gameScreen(ctx, { config, seed }) {
     },
     destroy() {
       destroyed = true;
+      resumeToken += 1;
+      resuming = false;
       if (celebrateModal) {
         const m = celebrateModal;
         celebrateModal = null;
@@ -8652,11 +8722,11 @@ function bigTile(chord, kind) {
 }
 
 /** "같은 음: F, A, C · 정답에만: D · 누른 코드에만: E" (빈 쪽은 뺀다, T39) */
-function diffText(answerNotes, pressedNotes) {
+function diffText(answerNotes, pressedNotes, { onlyALabel = '정답에만' } = {}) {
   const d = toneDiff(answerNotes, pressedNotes);
   return [
     d.same.length ? `같은 음: ${d.same.join(', ')}` : null,
-    d.onlyA.length ? `정답에만: ${d.onlyA.join(', ')}` : null,
+    d.onlyA.length ? `${onlyALabel}: ${d.onlyA.join(', ')}` : null,
     d.onlyB.length ? `누른 코드에만: ${d.onlyB.join(', ')}` : null,
   ].filter(Boolean).join(' · ');
 }
@@ -8703,7 +8773,11 @@ function reviewScreen(ctx) {
     const answerRoman = romanText(answer.id, keys);
     const pressedRoman = pressed ? romanText(pressed.id, keys) : '';
     const otherAnswers = answers.filter((label) => label !== answer.label);
-    const diff = pressed ? diffText(answer.notes, pressed.notes) : '';
+    const diff = pressed
+      ? diffText(heardDiffers ? entry.sound.notes : answer.notes, pressed.notes, {
+        onlyALabel: heardDiffers ? '들린 소리에만' : '정답에만',
+      })
+      : '';
 
     const listen = (label, onPlay) => h('button', {
       type: 'button',

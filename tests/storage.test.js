@@ -90,6 +90,8 @@ test('모양이 틀린 기록은 버리고 나머지는 살린다', () => {
   assert.equal(list[0].id, good.id);
   assert.equal(sanitizeRecord({ ...good, stage: 4 }), null);
   assert.equal(sanitizeRecord({ ...good, result: 'unknown' }), null);
+  assert.equal(sanitizeRecord({ ...good, keys: ['XYZ'] }), null);
+  assert.deepEqual(sanitizeRecord({ ...good, keys: ['C', 'C', 'F'] }).keys, ['C', 'F']);
   assert.equal(sanitizeRecord([]), null);
   // 이상하거나 등록되지 않은 코드 이름은 perChord에서만 뺀다
   const withOdd = sanitizeRecord({
@@ -176,6 +178,9 @@ test('가져오기: 읽을 수 없는 파일은 이유를 알려 주고 기록�
   assert.equal(storage.importText('<<<').ok, false);
   assert.equal(storage.importText('{"hello":1}').ok, false);
   assert.equal(storage.importText(JSON.stringify({ schemaVersion: 99, records: [] })).ok, false);
+  const futureNoRecords = storage.importText(JSON.stringify({ schemaVersion: 99, games: [] }));
+  assert.equal(futureNoRecords.ok, false);
+  assert.match(futureNoRecords.message, /더 새로운 버전/);
   assert.equal(storage.loadRecords().length, 1);
 });
 

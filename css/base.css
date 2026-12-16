@@ -613,7 +613,7 @@ h2[tabindex="-1"]:focus-visible {
   content: "✓";
   flex: none;
   font-size: 0.8em;
-  color: var(--primary-rim);
+  color: var(--celebrate);
 }
 
 @media (prefers-color-scheme: dark) {

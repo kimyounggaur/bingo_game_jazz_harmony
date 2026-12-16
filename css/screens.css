@@ -164,7 +164,7 @@
 .lastgame__more {
   flex: none;
   margin-left: auto;
-  color: var(--primary);
+  color: var(--celebrate);
   font-weight: 800;
   white-space: nowrap;
 }
@@ -1173,8 +1173,9 @@ html.tiles-plain .legend {
   .game__board {
     grid-area: board;
     justify-self: center;
-    width: min(640px, calc(100vh - 150px));
-    min-width: 360px;
+    width: min(100%, 640px, calc(100vh - 150px));
+    max-width: 100%;
+    min-width: min(100%, 360px);
   }
 
   .screen--game .board-plate {
