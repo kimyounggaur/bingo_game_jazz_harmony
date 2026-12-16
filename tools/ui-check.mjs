@@ -32,6 +32,7 @@ const { createApp } = await import('../js/main.js');
 const { createStorage } = await import('../js/storage.js');
 const { candidateCells } = await import('../js/cpu.js');
 const { TIMING } = await import('../js/config.js');
+const { KEYS } = await import('../js/theory.js');
 
 // ----- 가짜 시계와 소리 -----
 function fakeClock() {
@@ -407,6 +408,22 @@ await step('1단계: 시작하기를 누르면 게임 화면이 열리고 첫 �
   const QUALITIES = ['maj7', 'm7', '7', 'm7b5'];
   assert.ok($$('.board--main .cell').every((c) => QUALITIES.includes(c.dataset.quality)), '게임 판 25칸 모두 data-quality 가 있어야 해요');
   assert.ok($('.game__board').classList.contains('board-plate'), '판 받침(board-plate)이 있어야 해요');
+  // C4: 위 줄 아이콘 버튼은 버튼 안의 숨은 글로 이름을 가진다
+  assert.ok(buttonByText('나가기').classList.contains('game__exit'), '나가기 아이콘 버튼');
+  assert.ok(buttonByText('일시정지').classList.contains('game__pause'), '일시정지 아이콘 버튼');
+  // C5: 부제가 설정과 맞는다
+  const cfg = app.currentScreen.match.config;
+  const time = cfg.timeLimitSec > 0 ? `${cfg.timeLimitSec}초` : '시간 제한 없음';
+  assert.equal(textOf($('.game__sub')), `${cfg.keys.map((k) => KEYS[k].label).join('·')}키 · ${time} · 목표 ${cfg.targetLines}줄`);
+  assert.equal(textOf($('.game__title h1')), '1단계 코드 빙고');
+  // 상대 카드: 말랑이 얼굴, 이름, 수준 칩, 작은 판 (말은 저절로 읽히지 않는다)
+  assert.ok($('.rival .rival__face svg.mascot'), '말랑이 얼굴');
+  assert.equal(textOf($('.rival__name')), '말랑이');
+  assert.ok(textOf($('.rival__level')).startsWith('컴퓨터 · '));
+  assert.ok($('.board--mini').getAttribute('aria-label').startsWith('말랑이 판'));
+  assert.equal($('.rival [aria-live]'), null, '말랑이 말에는 aria-live 를 걸지 않아요');
+  assert.equal(textOf($('.rival__talk')), '음… 나도 듣는 중이야');
+  assert.ok($('.game__foot .score__mine') && $$('.legend li').length === 4, '아래 줄: 내 빙고와 범례 4개');
   assert.ok(audio.calls.includes('call'), '첫 호출 소리가 나야 해요');
   assert.ok(textOf($('.call__count')).includes('1'), '호출 번호가 1이어야 해요');
   assert.equal($$('.btn--hint').length, 4, '1단계 힌트 버튼은 4개');
@@ -453,6 +470,9 @@ await step('1단계: 방향키로 칸을 옮기고 Enter로 고른다 (정답)',
   // 버튼의 Enter는 브라우저가 클릭으로 바꿔 준다
   click(board.cells[good[0]]);
   assert.ok(board.cells[good[0]].classList.contains('is-marked'));
+  assert.ok(['정답!', '빙고!'].includes(textOf($('.call__status'))), `질문 글: ${textOf($('.call__status'))}`);
+  assert.ok($('.call__status').classList.contains('is-good'));
+  assert.ok(['오, 빠르다!', '맞혔네!', '으앗, 한 줄 다 찼어?', '나도 한 줄!'].includes(textOf($('.rival__talk'))), `말랑이: ${textOf($('.rival__talk'))}`);
   // C2: 맞힌 칸에는 SVG 체크 배지
   assert.ok($('.cell__check svg path', board.cells[good[0]]), '맞힌 칸에 체크 배지(svg)가 있어야 해요');
   assert.ok(board.cells[good[0]].classList.contains('is-correct'));
@@ -480,6 +500,8 @@ await step('1단계: 이미 표시한 칸은 무시, 오답과 시간 초과는 
     assert.ok(cell.classList.contains('is-wrong'), '틀린 칸에 is-wrong 이 붙어야 해요');
     assert.ok($('.cell__x svg path', cell), '틀린 칸에 ✕ 배지(svg)가 있어야 해요');
     assert.ok(!cell.classList.contains('is-marked'));
+    assert.ok(['아쉬워요', '빙고!'].includes(textOf($('.call__status'))));
+    assert.ok(['괜찮아, 다음 거!', '나도 한 줄!'].includes(textOf($('.rival__talk'))), `말랑이: ${textOf($('.rival__talk'))}`);
     await new Promise((r) => setTimeout(r, 950));
     assert.ok(!cell.classList.contains('is-wrong'), '0.9초 뒤 is-wrong 이 떨어져야 해요');
     clock.advance(6000);
@@ -496,6 +518,7 @@ await step('1단계: Esc 로 일시정지, 계속하면 같은 호출을 다시 
   const number = match.current.number;
   key(document.body, { key: 'Escape' });
   assert.ok(runner.isPaused, '일시정지 상태여야 해요');
+  assert.equal(textOf($('.rival__talk')), '잠깐 쉬는 중이야');
   assert.ok(modal() && textOf(modal()).includes('일시정지'));
   clock.advance(60000);
   assert.equal(match.current.number, number, '멈춘 동안에는 시간이 흐르지 않아요');

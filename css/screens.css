@@ -620,117 +620,323 @@
   }
 }
 
-/* ===== 게임 화면 ===== */
+/* ===== 게임 화면 (게임-리마스터-설계문서 4.1, 4.11) =====
+   휴대폰 순서: 위 줄 → 상대 카드 → 호출 카드 → 힌트 줄 → 판 → 아래 줄.
+   폭 860px 이상은 판 왼쪽, 나머지 오른쪽 (D10). */
 
 .screen--game {
-  max-width: 1040px;
+  max-width: 560px;
   gap: 12px;
-  padding-top: 12px;
+  padding-top: 10px;
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
 }
+
+/* ----- 위 줄 ----- */
 
 .game__top {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
+}
+
+.game__top .iconbtn {
+  --lift: var(--lift-sm);
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  place-content: center;
+  color: var(--ink);
+}
+
+.gicon {
+  display: block;
+  flex: none;
+}
+
+.game__top .gicon {
+  width: 22px;
+  height: 22px;
 }
 
 .game__title {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 8px;
-  font-size: 0.95rem;
-  text-align: center;
-  line-height: 1.3;
-}
-
-.game__title span {
-  color: var(--ink-2);
-}
-
-.game__body {
   display: grid;
-  gap: 12px;
+  justify-items: center;
+  min-width: 0;
+  text-align: center;
 }
+
+.game__title h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.game__sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+/* ----- 상대 카드 (말랑이) ----- */
+
+.rival {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 70px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+}
+
+.rival__face {
+  width: 50px;
+  height: 50px;
+}
+
+.mascot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.mascot .mascot__ink {
+  stroke: var(--mascot-ink);
+}
+
+.mascot .mascot__ink-fill {
+  fill: var(--mascot-ink);
+}
+
+.mascot.is-new {
+  animation: float-up 0.3s ease-out;
+}
+
+.rival__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rival__who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.rival__name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.rival__level {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.rival__talk {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.rival__score {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+
+.rival__lines {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.rival__lines b {
+  font-family: var(--font-num);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ----- 호출 카드 ----- */
 
 .call {
   display: grid;
   gap: 10px;
-  padding: 14px;
+  padding: 12px 14px 14px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: var(--border) solid var(--line);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--lift) var(--line);
 }
 
 .call__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
 .call__count {
-  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
   color: var(--ink-2);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.call__countlabel {
-  margin-right: 6px;
-  font-size: 0.82rem;
+  font-size: 13px;
   font-weight: 700;
-  color: var(--muted);
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .call__count b {
-  font-size: 1.5rem;
-  font-weight: 900;
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 600;
   color: var(--ink);
 }
 
-.call__status {
+.call__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
   font-weight: 700;
-  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.call__time[hidden] {
+  display: none;
+}
+
+.call__time .gicon {
+  width: 16px;
+  height: 16px;
+}
+
+.call__time.is-low {
+  color: var(--bad);
+}
+
+.call__main {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
 }
 
 .btn--replay {
-  width: 100%;
-  min-height: 60px;
-  font-size: 1.15rem;
-  font-weight: 800;
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--ink);
-  gap: 10px;
+  --fill: var(--accent);
+  --rim: var(--accent-rim);
+  --lift: 0 5px 0;
+  flex-direction: column;
+  gap: 2px;
+  width: 68px;
+  height: 68px;
+  min-height: 68px;
+  padding: 0;
+  border-width: 2.5px;
+  border-radius: 24px;
+  color: var(--accent-ink);
 }
 
-.btn--replay:hover:not(:disabled) {
-  background: var(--accent-soft);
-  border-color: var(--accent-ink);
+.btn--replay:hover:not(:disabled):not([aria-disabled="true"]) {
+  --rim: var(--accent-rim);
 }
 
-.btn__icon {
-  font-size: 1.3em;
-  line-height: 1;
+.btn--replay .gicon {
+  width: 30px;
+  height: 30px;
 }
 
-.btn--replay .kbd,
-.btn--hint .kbd {
-  margin-left: 4px;
-}
-
-.timer {
+.call__text {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 10px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.call__status {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 23px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.call__status.is-good,
+.call__feedback.is-good {
+  color: var(--good);
+}
+
+.call__status.is-bad,
+.call__feedback.is-bad {
+  color: var(--bad);
+}
+
+.call__feedback {
+  margin: 0;
+  min-height: 36px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* 답할 차례에 아래 글이 비어 있으면 옅은 안내 (읽지 않음) */
+.call.is-answering .call__feedback:empty::before {
+  content: "소리를 듣고 내 판에서 골라요";
+  content: "소리를 듣고 내 판에서 골라요" / "";
+  opacity: 0.75;
+}
+
+.call__hint {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+
+.call__hint:empty {
+  display: none;
+}
+
+.timer[hidden] {
+  display: none;
 }
 
 .timer__track {
-  height: 10px;
+  height: 12px;
+  border: var(--border) solid var(--line);
   border-radius: 999px;
   background: var(--surface-2);
   overflow: hidden;
@@ -740,160 +946,310 @@
   width: 100%;
   height: 100%;
   border-radius: 999px;
-  background: var(--primary);
+  background: var(--timer);
   transform-origin: left center;
   transition: transform 0.1s linear;
 }
 
-.timer__text {
-  min-width: 3.2em;
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-2);
-}
-
 .timer.is-low .timer__bar {
-  background: var(--bad);
+  background: var(--timer-low);
 }
 
-.timer.is-low .timer__text {
-  color: var(--bad);
-}
+/* ----- 힌트 줄 ----- */
 
 .call__hints {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 
-.btn--hint {
-  flex: 1 1 auto;
-  min-height: 44px;
-  padding: 6px 10px;
-  font-size: 0.92rem;
+.call__hints--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-/* 쓴 힌트는 색이 아니라 모양(점선 테두리와 체크)으로도 구분한다 */
+.btn--hint {
+  --lift: var(--lift-sm);
+  position: relative;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  height: 52px;
+  min-height: 52px;
+  padding: 4px 2px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.btn--hint .gicon {
+  width: 20px;
+  height: 20px;
+}
+
+.gicon--roman {
+  height: 20px;
+  font-family: var(--font-num);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.btn--hint__label {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 쓴 힌트는 색만이 아니라 모양(점선 테두리와 체크)으로도 구분한다 */
 .btn--hint.is-used {
+  --fill: var(--bg);
+  --rim: var(--line-strong);
   border-style: dashed;
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  box-shadow: none;
 }
 
 .btn--hint.is-used::before {
   content: "✓";
-  margin-right: 4px;
+  content: "✓" / "";
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  color: var(--good);
+  font-size: 12px;
   font-weight: 800;
+  line-height: 1;
 }
 
-.call__info {
-  display: grid;
-  gap: 4px;
-  min-height: 3.3em;
-  align-content: start;
-}
-
-.call__hint {
-  font-size: 0.95rem;
-  color: var(--ink-2);
-}
-
-.call__hint:empty,
-.call__feedback:empty {
+/* 단축키 표시는 넓은 화면에서만 */
+.screen--game .btn .kbd,
+.game__keys {
   display: none;
 }
 
-.call__feedback {
-  font-weight: 700;
-}
-
-.call__feedback.is-good {
-  color: var(--good);
-}
-
-.call__feedback.is-bad {
-  color: var(--bad);
-}
+/* ----- 판과 아래 줄 ----- */
 
 .game__board {
-  display: grid;
-  place-items: center;
+  min-width: 0;
 }
 
-.score {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.score__side {
+.game__foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  gap: 4px 10px;
+  min-height: 22px;
 }
 
-.score__side > div {
-  display: grid;
-}
-
-.score__side:first-child {
-  display: grid;
-  justify-content: start;
-}
-
-.score__label {
-  display: block;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.score__value {
-  font-variant-numeric: tabular-nums;
+.score__mine {
   color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.score__value b {
-  font-size: 1.45rem;
-  font-weight: 900;
+.score__mine b {
+  font-family: var(--font-num);
+  font-size: 16px;
+  font-weight: 600;
   color: var(--ink);
 }
 
-@media (min-width: 860px) {
-  .game__body {
-    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
-    grid-template-areas:
-      "board call"
-      "board score";
-    align-items: start;
-    gap: 16px 24px;
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-family: var(--font-chord);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend__swatch {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--qrim, var(--line));
+  border-radius: 3px;
+  background: var(--qbg, var(--surface));
+}
+
+.legend__swatch[data-quality="maj7"] { --qbg: var(--q-maj7-bg); --qrim: var(--q-maj7-rim); }
+.legend__swatch[data-quality="m7"] { --qbg: var(--q-m7-bg); --qrim: var(--q-m7-rim); }
+.legend__swatch[data-quality="7"] { --qbg: var(--q-7-bg); --qrim: var(--q-7-rim); }
+.legend__swatch[data-quality="m7b5"] { --qbg: var(--q-m7b5-bg); --qrim: var(--q-m7b5-rim); }
+
+/* 칸 색을 끄면(D2) 범례도 숨긴다 */
+html.tiles-plain .legend {
+  display: none;
+}
+
+/* ----- 높이가 낮은 휴대폰 (설계 4.1, R4) ----- */
+@media (max-width: 859px) and (max-height: 740px) {
+  .rival {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    min-height: 56px;
+    padding-block: 5px;
   }
 
-  .call {
-    grid-area: call;
+  .rival__face {
+    width: 40px;
+    height: 40px;
   }
+
+  .call__main {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .btn--replay {
+    width: 56px;
+    height: 56px;
+    min-height: 56px;
+  }
+
+  .btn--hint {
+    height: 44px;
+    min-height: 44px;
+    gap: 1px;
+  }
+
+  .btn--hint .gicon,
+  .gicon--roman {
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+  }
+}
+
+/* ----- 넓은 화면: 판 왼쪽 + 정보 오른쪽 (설계 4.11, D10) ----- */
+@media (min-width: 860px) {
+  .screen--game {
+    max-width: 1080px;
+    grid-template-columns: minmax(0, 640px) 360px;
+    grid-template-rows: auto auto auto auto auto 1fr;
+    grid-template-areas:
+      "top top"
+      "board rival"
+      "board call"
+      "board hints"
+      "board foot"
+      "board keys";
+    justify-content: center;
+    align-items: start;
+    gap: 12px 24px;
+  }
+
+  .game__top { grid-area: top; }
+  .rival { grid-area: rival; }
+  .call { grid-area: call; }
+  .call__hints { grid-area: hints; }
+  .game__foot { grid-area: foot; }
 
   .game__board {
     grid-area: board;
+    justify-self: center;
+    width: min(640px, calc(100vh - 150px));
+    min-width: 360px;
   }
 
-  .score {
-    grid-area: score;
+  .screen--game .board-plate {
+    padding: 12px;
+    border-radius: 32px;
   }
 
   .screen--game .board--main {
-    max-width: 580px;
+    --gap: 10px;
+    max-width: none;
   }
 
   .screen--game .board--main .cell {
-    font-size: 21px;
+    border-radius: 22px;
+  }
+
+  .screen--game .board--main .cell__root {
+    font-size: 30px;
+  }
+
+  .screen--game .board--main .cell__suffix {
+    font-size: 22px;
+  }
+
+  .screen--game .board--main .cell__name--long .cell__suffix {
+    font-size: 19px;
+  }
+
+  .call__hints,
+  .call__hints--5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .call__hints--5 .btn--hint:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .btn--hint {
+    height: 64px;
+    min-height: 64px;
+    font-size: 13px;
+  }
+
+  .btn--hint .gicon,
+  .gicon--roman {
+    width: 22px;
+    height: 22px;
+    line-height: 22px;
+  }
+
+  .screen--game .btn .kbd {
+    display: inline-block;
+    margin: 0;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  .btn--hint .kbd {
+    position: absolute;
+    top: 5px;
+    left: 6px;
+  }
+
+  .game__keys {
+    grid-area: keys;
+    display: block;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .game__keys .kbd {
+    margin: 0 2px 0 0;
+    padding: 0 6px;
+    border: var(--border) solid var(--line);
+    border-radius: 6px;
+    font-family: var(--font-num);
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+@media (min-width: 860px) and (hover: none) {
+  .screen--game .btn .kbd,
+  .game__keys {
+    display: none;
   }
 }
 

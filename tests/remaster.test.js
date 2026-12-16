@@ -87,3 +87,82 @@ test('U9 색 값 위치: CSS 3개에서 :root 밖의 # 색 값은 색종이 5색
   }
   assert.deepEqual(bad, [], `색 값은 :root 변수로 옮겨 주세요:\n${bad.join('\n')}`);
 });
+
+// ---- U1 게임 부제 ----
+
+test('U1 gameSubtitle: 키, 제한시간, 목표 줄을 한 줄로', async () => {
+  const { gameSubtitle } = await import('../js/ui/game.js');
+  assert.equal(gameSubtitle({ keys: ['C', 'F'], timeLimitSec: 12, targetLines: 1 }), 'C·F키 · 12초 · 목표 1줄');
+  assert.equal(gameSubtitle({ keys: ['C'], timeLimitSec: 0, targetLines: 2 }), 'C키 · 시간 제한 없음 · 목표 2줄');
+  assert.equal(gameSubtitle({ keys: ['Bb', 'Eb'], timeLimitSec: 5, targetLines: 3 }), 'B♭·E♭키 · 5초 · 목표 3줄');
+});
+
+// ---- U2 말랑이 표정과 말 ----
+
+const resolved = (over = {}) => ({
+  outcome: 'correct',
+  reactionMs: null,
+  my: { newBingoLines: [], newFullOnlyLines: [] },
+  cpu: { newBingoLines: [] },
+  ...over,
+});
+
+test('U2 mascotFor: 한 번에 여러 일이 생기면 내 빙고 > 말랑이 빙고 > 줄만 참 > 맞힘·틀림', async () => {
+  const { mascotFor, LINES } = await import('../js/ui/mascot.js');
+  const both = resolved({ my: { newBingoLines: [3], newFullOnlyLines: [] }, cpu: { newBingoLines: [1] } });
+  assert.deepEqual(mascotFor(both), { mood: 'sad', line: LINES.myBingo });
+  const cpuAndFull = resolved({ outcome: 'wrong', my: { newBingoLines: [], newFullOnlyLines: [2] }, cpu: { newBingoLines: [1] } });
+  assert.deepEqual(mascotFor(cpuAndFull), { mood: 'happy', line: '나도 한 줄!' });
+  const fullOnly = resolved({ my: { newBingoLines: [], newFullOnlyLines: [2] } });
+  assert.deepEqual(mascotFor(fullOnly), { mood: 'wow', line: '아깝다, 진행이 없네!' });
+  assert.equal(mascotFor(both).line, '으앗, 한 줄 다 찼어?');
+});
+
+test('U2 mascotFor: 3초 안에 맞히면 "오, 빠르다!", 그 밖은 "맞혔네!", 틀림과 시간 끝', async () => {
+  const { mascotFor } = await import('../js/ui/mascot.js');
+  assert.equal(mascotFor(resolved({ reactionMs: 3000 })).line, '오, 빠르다!');
+  assert.equal(mascotFor(resolved({ reactionMs: 3001 })).line, '맞혔네!');
+  assert.equal(mascotFor(resolved({ reactionMs: null })).line, '맞혔네!');
+  assert.equal(mascotFor(resolved({ reactionMs: 3000 })).mood, 'wow');
+  assert.deepEqual(mascotFor(resolved({ outcome: 'wrong' })), { mood: 'happy', line: '괜찮아, 다음 거!' });
+  assert.deepEqual(mascotFor(resolved({ outcome: 'timeout' })), { mood: 'happy', line: '시간 끝! 다음 거 가자' });
+});
+
+// ---- U10 말랑이 SVG ----
+
+/** svg()가 쓰는 만큼만 흉내 낸 작은 문서 (jsdom 없이) */
+function fakeDocument() {
+  const make = (tag) => ({
+    tag,
+    attrs: {},
+    children: [],
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    appendChild(c) { this.children.push(c); return c; },
+  });
+  return { createElementNS: (ns, tag) => make(tag), createElement: make, createTextNode: (t) => ({ text: t }) };
+}
+
+test('U10 mascotSvg: 5표정 모두 viewBox 64, 읽지 않음, 몸통과 볼을 같이 쓴다', async () => {
+  const saved = globalThis.document;
+  globalThis.document = fakeDocument();
+  try {
+    const { mascotSvg, mascotParts, MOODS } = await import('../js/ui/mascot.js');
+    assert.deepEqual(MOODS, ['idle', 'think', 'wow', 'happy', 'sad']);
+    const body = JSON.stringify(mascotParts('idle').slice(0, 6));
+    for (const mood of MOODS) {
+      const el = mascotSvg(mood);
+      assert.equal(el.tag, 'svg');
+      assert.equal(el.attrs.viewBox, '0 0 64 64');
+      assert.equal(el.attrs['aria-hidden'], 'true');
+      assert.ok(el.attrs.class.includes(`mascot--${mood}`));
+      assert.equal(JSON.stringify(mascotParts(mood).slice(0, 6)), body, `${mood}: 몸통·볼이 같아야 해요`);
+      assert.equal(el.children.filter((c) => c.attrs.class === 'mascot__cheek').length, 2, `${mood}: 볼 2개`);
+      assert.ok(mascotParts(mood).length > 6, `${mood}: 눈·입이 있어야 해요`);
+    }
+    assert.equal(mascotSvg('없는 표정').attrs.class, 'mascot mascot--idle');
+    const faces = new Set(MOODS.map((m) => JSON.stringify(mascotParts(m).slice(6))));
+    assert.equal(faces.size, 5, '표정 5개는 눈·입이 서로 달라야 해요');
+  } finally {
+    globalThis.document = saved;
+  }
+});

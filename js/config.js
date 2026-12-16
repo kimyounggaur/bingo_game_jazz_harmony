@@ -21,6 +21,7 @@ export const TIMING = {
   feedbackCorrectMs: 600,  // 맞았을 때 처리 표시
   feedbackWrongMs: 1200,   // 틀리거나 시간 초과일 때 (정답 이름을 읽을 시간)
   bingoPauseMs: 500,       // 빙고 줄을 강조하고 진행 소리를 시작하기 전
+  fastReactionMs: 3000,    // 이보다 빨리 맞히면 말랑이가 "오, 빠르다!" (게임-리마스터-설계문서 4.3)
 };
 
 export const TIME_LIMITS = [0, 12, 8, 5]; // 0 = 제한 없음
