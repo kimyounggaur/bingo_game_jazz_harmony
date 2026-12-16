@@ -393,3 +393,38 @@ test('U6 playSfx: 켜져 있으면 띵은 사인파 2음, 따라란은 삼각파
   // 피아노 소리를 건드리지 않는다
   assert.equal(tone.log.filter((e) => e[0] === 'piano' || e[0] === 'poly').length, 0);
 });
+
+// ---- U5 toneDiff (G6) ----
+
+test('U5 toneDiff: Dm7 대 Fmaj7은 같은 음 F·A·C, 앞에만 D, 뒤에만 E (근음부터 순서)', async () => {
+  const { toneDiff, CHORDS } = await import('../js/theory.js');
+  assert.deepEqual(toneDiff(CHORDS.Dm7.notes, CHORDS.Fmaj7.notes), { same: ['F', 'A', 'C'], onlyA: ['D'], onlyB: ['E'] });
+  // 같은 코드면 모두 같은 음
+  assert.deepEqual(toneDiff(['G', 'B', 'D', 'F'], ['G', 'B', 'D', 'F']), { same: ['G', 'B', 'D', 'F'], onlyA: [], onlyB: [] });
+});
+
+test('U5 toneDiff: 다른 이름의 같은 음(E♭와 D♯, C♭와 B)은 같은 음, 철자는 각자 것으로 보여 준다', async () => {
+  const { toneDiff, CHORDS } = await import('../js/theory.js');
+  assert.deepEqual(toneDiff(['C', 'Eb', 'G'], ['B', 'D#', 'F#']), { same: ['E♭'], onlyA: ['C', 'G'], onlyB: ['B', 'F♯'] });
+  // D♭7(D♭ F A♭ C♭) 대 B7(B D♯ F♯ A): C♭과 B가 같은 음
+  const d = toneDiff(CHORDS.Db7.notes, CHORDS.B7.notes);
+  assert.deepEqual(d.same, ['C♭']);
+  assert.deepEqual(d.onlyA, ['D♭', 'F', 'A♭']);
+  assert.deepEqual(d.onlyB, ['D♯', 'F♯', 'A']);
+});
+
+test('U5 diffText: "같은 음 · 정답에만 · 누른 코드에만", 빈 쪽은 뺀다 (T39)', async () => {
+  const { diffText } = await import('../js/ui/review.js');
+  assert.equal(diffText(['D', 'F', 'A', 'C'], ['F', 'A', 'C', 'E']), '같은 음: F, A, C · 정답에만: D · 누른 코드에만: E');
+  assert.equal(diffText(['C', 'E', 'G', 'B'], ['C', 'E', 'G', 'Bb']), '같은 음: C, E, G · 정답에만: B · 누른 코드에만: B♭');
+  assert.equal(diffText(['C', 'E'], ['D', 'F']), '정답에만: C, E · 누른 코드에만: D, F');
+});
+
+test('numberParts: "89%" → ["89", "%"], "3.2초" → ["3.2", "초"], 숫자가 아니면 그대로', async () => {
+  const { numberParts } = await import('../js/ui/dom.js');
+  assert.deepEqual(numberParts('89%'), ['89', '%']);
+  assert.deepEqual(numberParts('3.2초'), ['3.2', '초']);
+  assert.deepEqual(numberParts('12번'), ['12', '번']);
+  assert.equal(numberParts('-'), '-');
+  assert.equal(numberParts('100'), '100');
+});

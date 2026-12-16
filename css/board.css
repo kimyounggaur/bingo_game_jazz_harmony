@@ -337,6 +337,15 @@ button.cell:active:not(.is-marked) {
   left: 2px;
 }
 
+/* 비교 판의 빙고 줄 칸: 빛 바탕 (게임-리마스터-설계문서 4.7). 끝난 판이라 톡 움직임은 없다 */
+.board--compare .cell.is-bingo {
+  --fill: var(--line-glow);
+  --rim: var(--accent-rim);
+  color: var(--primary-ink);
+  outline: none;
+  animation: none;
+}
+
 /* ----- 컴퓨터의 작은 판: 이름 없이 표시만 (설계 4.1 작은 판) ----- */
 
 .board--mini {

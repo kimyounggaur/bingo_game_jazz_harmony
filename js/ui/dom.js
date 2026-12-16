@@ -369,10 +369,22 @@ export function choiceCards({ name, legend, options, value, onChange }) {
     }));
 }
 
-/** 숫자 하나를 크게 보여 주는 칸 */
+/** '89%' → ['89', '%'], '3.2초' → ['3.2', '초'], '-' → '-' (숫자로 시작하지 않으면 그대로) */
+export function numberParts(text) {
+  const m = /^(-?\d+(?:\.\d+)?)(\D.*)$/.exec(String(text));
+  return m ? [m[1], m[2]] : String(text);
+}
+
+/**
+ * 숫자 하나를 크게 보여 주는 칸.
+ * value가 [숫자, 단위] 배열이면 숫자는 크게, 단위는 작게 나눠 그린다 (글자는 '89%' 그대로 이어진다).
+ */
 export function statTile(label, value, note = null) {
+  const shown = Array.isArray(value)
+    ? [h('span', { class: 'stat__num' }, value[0]), h('span', { class: 'stat__unit' }, value[1])]
+    : value;
   return h('div', { class: 'stat' },
     h('div', { class: 'stat__label' }, label),
-    h('div', { class: 'stat__value' }, value),
+    h('div', { class: 'stat__value' }, shown),
     note ? h('div', { class: 'stat__note' }, note) : null);
 }

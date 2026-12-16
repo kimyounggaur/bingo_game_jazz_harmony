@@ -338,12 +338,19 @@ h2[tabindex="-1"]:focus-visible {
 .tag--muted {
   border-color: var(--line-strong);
   background: var(--surface-2);
-  color: var(--ink-2);
+  color: var(--muted);
 }
 
 .tag--good {
   border-color: var(--good);
   background: var(--good-soft);
+  color: var(--good);
+}
+
+.tag--bad {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+  color: var(--bad);
 }
 
 .kbd {
@@ -462,6 +469,16 @@ h2[tabindex="-1"]:focus-visible {
 .btn--danger-ghost:hover:not(:disabled):not([aria-disabled="true"]) {
   --fill: var(--bad-soft);
   --rim: var(--bad);
+}
+
+.btn--yellow {
+  --fill: var(--accent);
+  --rim: var(--accent-rim);
+  color: var(--accent-ink);
+}
+
+.btn--yellow:hover:not(:disabled):not([aria-disabled="true"]) {
+  --rim: var(--accent-rim);
 }
 
 .btn--sm {
@@ -694,29 +711,35 @@ h2[tabindex="-1"]:focus-visible {
 .stat {
   background: var(--surface);
   border: var(--border) solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   box-shadow: var(--lift-sm) var(--line);
-  padding: 12px;
+  padding: 12px 14px;
   display: grid;
   gap: 2px;
   align-content: start;
 }
 
 .stat__label {
-  font-size: 0.82rem;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--muted);
 }
 
 .stat__value {
   font-family: var(--font-num);
-  font-size: 1.6rem;
+  font-size: 30px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
+}
+
+.stat__unit {
+  margin-left: 1px;
+  font-size: 17px;
+  font-weight: 500;
 }
 
 .stat__note {
-  font-size: 0.78rem;
+  font-size: 11px;
   color: var(--muted);
 }
 
@@ -768,7 +791,7 @@ h2[tabindex="-1"]:focus-visible {
   display: flex;
   gap: 4px;
   padding: 4px;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: var(--surface-2);
   border: var(--border) solid var(--line);
 }
@@ -776,8 +799,8 @@ h2[tabindex="-1"]:focus-visible {
 .tabs__tab {
   flex: 1;
   min-height: 42px;
-  border: 1.5px solid transparent;
-  border-radius: 10px;
+  border: 0;
+  border-radius: 999px;
   background: transparent;
   font-weight: 600;
   color: var(--ink-2);
@@ -785,10 +808,16 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .tabs__tab[aria-selected="true"] {
-  background: var(--surface);
-  border-color: var(--primary);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
   font-weight: 800;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tabs__tab[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
 }
 
 /* ----- 대화 상자와 알림 ----- */

@@ -613,6 +613,19 @@ await step('1단계: 끝까지 하면 축하 창이 뜨고, 결과 보기(Esc)�
   firstRecord = records[0];
   assert.equal(firstRecord.stage, 1);
   assert.equal($$('.stat').length, 4, '통계 칸 4개');
+  // 숫자 카드는 숫자와 단위를 나눠 그려도 글은 그대로 (게임-리마스터-설계문서 4.7)
+  const accuracyTile = $$('.stat')[0];
+  assert.equal(textOf($('.stat__value', accuracyTile)), `${Math.round((firstRecord.correct / firstRecord.calls) * 100)}%`);
+  assert.ok($('.stat__num', accuracyTile) && $('.stat__unit', accuracyTile), '숫자 카드는 숫자와 단위를 나눠 그려요');
+  // 버튼 순서 (D19): "한 판 더"가 맨 위, 그 아래 복습하기·처음으로
+  const resultButtons = $$('.result__actions button');
+  assert.equal(resultButtons.length, 3);
+  assert.ok(textOf(resultButtons[0]).startsWith('한 판 더'), '맨 위는 한 판 더');
+  assert.ok(textOf(resultButtons[1]).startsWith('복습하기'));
+  assert.equal(textOf(resultButtons[2]), '처음으로');
+  const wrongTotal = firstRecord.wrong + firstRecord.timeout;
+  if (wrongTotal > 0) assert.equal(textOf($('.btn__count', resultButtons[1])), String(wrongTotal), '복습하기 옆 틀린 수');
+  if (firstRecord.result === 'win') assert.ok($('.result__title .result__star'), '이긴 판 제목에는 별');
   assert.equal($$('.board--compare').length, 2, '두 판 비교');
   assert.ok(['이겼어요!', '컴퓨터가 이겼어요', '무승부예요'].includes(textOf($('.result__title'))));
   if (firstRecord.result === 'win') assert.ok($('.board--compare .board__line--bingo'), '이긴 판에는 빙고 줄이 그려져야 해요');
@@ -633,6 +646,29 @@ await step('복습: 틀린 호출 목록과 듣기 버튼', async () => {
   await flush();
   assert.ok(audio.calls.some((c) => c.startsWith('sequence')), '번갈아 듣기');
   assert.equal($$('[role="tab"]').length, 1, '1단계 복습에는 진행 탭이 없어요');
+  // C9: 비교 카드 (정답 · 내가 누른 코드 두 칸과 같은 음 줄)
+  const misses = app.last.match.log.filter((e) => e.outcome !== 'correct');
+  misses.forEach((entry, i) => {
+    const item = items[i];
+    assert.deepEqual($$('.review__cap', item).map(textOf), ['정답', '내가 누른 코드'], '비교 카드의 두 칸 이름');
+    const tiles = $$('.rtile', item);
+    assert.equal(tiles.length, 2);
+    assert.ok(tiles[0].dataset.quality, '정답 칸은 성질 색');
+    assert.ok($('.rtile__badge--good', tiles[0]), '정답 칸에 ✓ 동그라미');
+    assert.ok(textOf($('.review__answer', item)).startsWith('정답 '), '읽기용 정답 글');
+    if (entry.outcome === 'timeout') {
+      assert.ok(tiles[1].classList.contains('rtile--empty'));
+      assert.equal(textOf(tiles[1]), '누르지 못했어요');
+      assert.equal($('.review__diff', item), null, '누른 코드가 없으면 같은 음 줄도 없어요');
+      assert.equal(textOf($('.tag', item)), '시간 초과');
+    } else {
+      assert.ok($('.rtile__badge--bad', tiles[1]), '누른 코드 칸에 ✕ 동그라미');
+      assert.equal(textOf($('.tag', item)), '다른 코드를 골랐어요');
+      const diff = textOf($('.review__diff', item));
+      assert.ok(/^(같은 음|정답에만): /.test(diff), `같은 음 줄: ${diff}`);
+      assert.ok(buttonByText('내가 누른 코드 듣기', item));
+    }
+  });
   click(buttonByText('결과로 돌아가기'));
   assert.equal(app.screen, 'result');
 });
