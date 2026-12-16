@@ -20,6 +20,17 @@ function heardText(entry) {
 }
 
 /** 게임 부제 (설계 8장 T1): "C·F키 · 12초 · 목표 1줄" */
+/**
+ * 안내 문구 조각을 문장으로 잇는다. 뒤에 조각이 더 있는데 문장 끝 부호(. ! ? …)로 끝나지 않으면 마침표를 붙인다.
+ * 예: ['✕ 시간 초과! 정답은 Em7', '컴퓨터가 빙고를 만들었어요.'] → '✕ 시간 초과! 정답은 Em7. 컴퓨터가 빙고를 만들었어요.'
+ * @param {string[]} parts
+ */
+export function joinFeedback(parts) {
+  return parts
+    .map((p, i) => (i < parts.length - 1 && !/[.!?…]$/.test(p) ? `${p}.` : p))
+    .join(' ');
+}
+
 export function gameSubtitle(config) {
   const keys = config.keys.map((k) => (KEYS[k] ? KEYS[k].label : k)).join('·');
   const time = config.timeLimitSec > 0 ? `${config.timeLimitSec}초` : '시간 제한 없음';
@@ -393,7 +404,7 @@ export function gameScreen(ctx, { config, seed }) {
     if (result.my.newBingoLines.length > 0) parts.push('빙고!');
     else if (result.my.newFullOnlyLines.length > 0) parts.push('줄은 채웠지만 ii → V → I 가 없어서 빙고는 아니에요.');
     if (result.cpu.newBingoLines.length > 0) parts.push('컴퓨터가 빙고를 만들었어요.');
-    setFeedback(parts.join(' '), kind);
+    setFeedback(joinFeedback(parts), kind);
     if (result.my.newBingoLines.length > 0) setStatus('빙고!', 'good');
     else if (result.outcome === 'correct') setStatus('정답!', 'good');
     else if (result.outcome === 'wrong') setStatus('아쉬워요', 'bad');

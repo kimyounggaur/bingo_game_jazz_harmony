@@ -4358,7 +4358,8 @@ const CHORDS = Object.fromEntries(
   CHORD_TABLE.map(([id, rootName, quality, notes]) => [id, makeChord(id, rootName, quality, notes.split(' '))]),
 );
 
-const ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
+// 7번째(m7♭5)는 반감7화음 표시를 붙인다 (게임-리마스터-설계문서 복습 카드 예시 "viiø7")
+const ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'viiø7'];
 
 /** 키별 다이어토닉 7th 코드와 V의 대리 (설계 4.2, 4.3) */
 const KEYS = {
@@ -7069,7 +7070,16 @@ class Match {
       target: this.config.targetLines,
       deckExhausted: this.callNumber >= this.deck.length,
     });
-    if (ended) this.ended = { ...ended, atCall: call.number, myBingos: my.count, cpuBingos: cpu.count };
+    if (ended) {
+      this.ended = {
+        ...ended,
+        atCall: call.number,
+        myBingos: my.count,
+        cpuBingos: cpu.count,
+        myMarked: countMarks(this.myMarks),
+        cpuMarked: countMarks(this.cpuMarks),
+      };
+    }
 
     return { ...entry, my, cpu, ended: this.ended };
   }
@@ -7719,13 +7729,27 @@ const CELEBRATE_LINES = {
 /**
  * 끝난 판으로 축하 창의 글과 표정을 고른다 (4.5 표).
  * @param {object} options
- * @param {{result: 'win'|'lose'|'draw', reason: 'target'|'deck', atCall: number}} options.outcome ended 이벤트 값
+ * @param {{result: 'win'|'lose'|'draw', reason: 'target'|'deck', atCall: number, myMarked?: number, cpuMarked?: number}} options.outcome
+ *   ended 이벤트 값. 표시 칸 수가 있으면 줄 수가 같은 판에서 승패 이유로 쓴다
  * @param {{myBingos: number, cpuBingos: number}} options.record 같은 이벤트의 기록
  * @param {number|null} [options.lastLine] 이긴 판에서 마지막으로 생긴 내 빙고 줄 번호
  * @param {number} [options.target] 목표 줄 수
  * @returns {{title: string, tone: 'celebrate'|'plain', text: string, mood: string, line: string|null, confetti: number}}
  *   confetti는 색종이 조각 수 (0이면 없음)
  */
+/**
+ * 카드를 다 불러 끝난 판의 설명. 빙고 줄 수가 같으면 표시한 칸 수로 승패를 정하므로 (judge.decideOutcome)
+ * 그 이유와 칸 수를 같이 쓴다. 칸 수를 모르면 줄 수만 쓴다.
+ */
+function deckText(outcome, record, tail) {
+  const lines = `내 빙고 ${record.myBingos}줄 · 말랑이 ${record.cpuBingos}줄`;
+  const known = Number.isInteger(outcome.myMarked) && Number.isInteger(outcome.cpuMarked);
+  if (record.myBingos !== record.cpuBingos || !known) return `${lines}. ${tail}`;
+  if (outcome.result === 'draw') return `${lines}. 표시한 칸도 ${outcome.myMarked}칸으로 같아서 비겼어요.`;
+  return `빙고 줄 수가 ${record.myBingos}줄로 같아서 표시한 칸 수로 정했어요. `
+    + `나 ${outcome.myMarked}칸 · 말랑이 ${outcome.cpuMarked}칸으로 ${tail}`;
+}
+
 function celebrationFor({ outcome, record, lastLine = null, target = 1 }) {
   const n = outcome.atCall;
   if (outcome.reason === 'deck') {
@@ -7733,7 +7757,7 @@ function celebrationFor({ outcome, record, lastLine = null, target = 1 }) {
     return {
       title: '카드를 다 불렀어요',
       tone: 'plain',
-      text: `내 빙고 ${record.myBingos}줄 · 말랑이 ${record.cpuBingos}줄. ${tail}`,
+      text: deckText(outcome, record, tail),
       mood: { win: 'sad', lose: 'happy', draw: 'wow' }[outcome.result],
       line: null,
       confetti: outcome.result === 'win' ? CONFETTI_PIECES.full : 0,
@@ -7841,6 +7865,17 @@ function heardText(entry) {
 }
 
 /** 게임 부제 (설계 8장 T1): "C·F키 · 12초 · 목표 1줄" */
+/**
+ * 안내 문구 조각을 문장으로 잇는다. 뒤에 조각이 더 있는데 문장 끝 부호(. ! ? …)로 끝나지 않으면 마침표를 붙인다.
+ * 예: ['✕ 시간 초과! 정답은 Em7', '컴퓨터가 빙고를 만들었어요.'] → '✕ 시간 초과! 정답은 Em7. 컴퓨터가 빙고를 만들었어요.'
+ * @param {string[]} parts
+ */
+function joinFeedback(parts) {
+  return parts
+    .map((p, i) => (i < parts.length - 1 && !/[.!?…]$/.test(p) ? `${p}.` : p))
+    .join(' ');
+}
+
 function gameSubtitle(config) {
   const keys = config.keys.map((k) => (KEYS[k] ? KEYS[k].label : k)).join('·');
   const time = config.timeLimitSec > 0 ? `${config.timeLimitSec}초` : '시간 제한 없음';
@@ -8214,7 +8249,7 @@ function gameScreen(ctx, { config, seed }) {
     if (result.my.newBingoLines.length > 0) parts.push('빙고!');
     else if (result.my.newFullOnlyLines.length > 0) parts.push('줄은 채웠지만 ii → V → I 가 없어서 빙고는 아니에요.');
     if (result.cpu.newBingoLines.length > 0) parts.push('컴퓨터가 빙고를 만들었어요.');
-    setFeedback(parts.join(' '), kind);
+    setFeedback(joinFeedback(parts), kind);
     if (result.my.newBingoLines.length > 0) setStatus('빙고!', 'good');
     else if (result.outcome === 'correct') setStatus('정답!', 'good');
     else if (result.outcome === 'wrong') setStatus('아쉬워요', 'bad');
@@ -8432,7 +8467,7 @@ function gameScreen(ctx, { config, seed }) {
   };
 }
 
-return { gameSubtitle, gameScreen };
+return { joinFeedback, gameSubtitle, gameScreen };
 })();
 
 // ---- js/ui/result.js
@@ -8483,6 +8518,17 @@ function finishedBoard(match, side, label) {
   return view;
 }
 
+/**
+ * 카드를 다 불렀는데 빙고 줄 수가 같은 판: 표시한 칸 수로 정한 이유 (judge.decideOutcome).
+ * 해당 없거나 칸 수를 모르면 null.
+ */
+function tieBreakLine(outcome, record) {
+  if (outcome.reason !== 'deck' || record.myBingos !== record.cpuBingos) return null;
+  if (!Number.isInteger(outcome.myMarked) || !Number.isInteger(outcome.cpuMarked)) return null;
+  if (outcome.result === 'draw') return `표시한 칸도 ${outcome.myMarked}칸으로 같아요.`;
+  return `줄 수가 같아서 표시한 칸 수로 정했어요. 나 ${outcome.myMarked}칸 · 컴퓨터 ${outcome.cpuMarked}칸.`;
+}
+
 function resultScreen(ctx) {
   const last = ctx.last;
   if (!last) {
@@ -8501,6 +8547,7 @@ function resultScreen(ctx) {
     ? `${outcome.atCall}번째 호출에서 끝났어요.`
     : `카드 ${record.calls}장을 모두 호출했어요.`;
   const scoreLine = `내 빙고 ${record.myBingos}줄 · 컴퓨터 ${record.cpuBingos}줄 (목표 ${target}줄)`;
+  const tieLine = tieBreakLine(outcome, record);
 
   const againButton = h('button', { type: 'button', class: 'btn btn--primary result__again', onClick: again }, '한 판 더');
 
@@ -8533,7 +8580,8 @@ function resultScreen(ctx) {
         record.result === 'win' ? starIcon('result__star') : null,
         HEADLINES[record.result]),
       h('p', { class: 'result__sub' }, sub),
-      h('p', { class: 'result__score' }, scoreLine)),
+      h('p', { class: 'result__score' }, scoreLine),
+      tieLine ? h('p', { class: 'result__sub result__tie' }, tieLine) : null),
 
     // 새 기록: 항목마다 노란 딱지 (게임-리마스터-설계문서 4.7)
     bests.length > 0
@@ -8576,7 +8624,7 @@ function resultScreen(ctx) {
   return { el };
 }
 
-return { finishedBoard, resultScreen };
+return { finishedBoard, tieBreakLine, resultScreen };
 })();
 
 // ---- js/ui/review.js

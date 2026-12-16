@@ -151,7 +151,8 @@ export const CHORDS = Object.fromEntries(
   CHORD_TABLE.map(([id, rootName, quality, notes]) => [id, makeChord(id, rootName, quality, notes.split(' '))]),
 );
 
-export const ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
+// 7번째(m7♭5)는 반감7화음 표시를 붙인다 (게임-리마스터-설계문서 복습 카드 예시 "viiø7")
+export const ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'viiø7'];
 
 /** 키별 다이어토닉 7th 코드와 V의 대리 (설계 4.2, 4.3) */
 export const KEYS = {

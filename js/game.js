@@ -176,7 +176,16 @@ export class Match {
       target: this.config.targetLines,
       deckExhausted: this.callNumber >= this.deck.length,
     });
-    if (ended) this.ended = { ...ended, atCall: call.number, myBingos: my.count, cpuBingos: cpu.count };
+    if (ended) {
+      this.ended = {
+        ...ended,
+        atCall: call.number,
+        myBingos: my.count,
+        cpuBingos: cpu.count,
+        myMarked: countMarks(this.myMarks),
+        cpuMarked: countMarks(this.cpuMarks),
+      };
+    }
 
     return { ...entry, my, cpu, ended: this.ended };
   }

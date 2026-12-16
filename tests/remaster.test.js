@@ -218,6 +218,36 @@ test('U3 celebrationFor: 이김·짐·비김·카드 다 부름 네 경우의 �
   assert.equal(dd.confetti, 0);
 });
 
+test('U3b 카드 다 부름·줄 수 같음: 축하 창과 결과 화면이 표시 칸 수로 정한 이유를 쓴다', async () => {
+  const { celebrationFor } = await import('../js/ui/celebrate.js');
+  const { tieBreakLine } = await import('../js/ui/result.js');
+  const out = (result, myMarked, cpuMarked) => ({ result, reason: 'deck', atCall: 25, myMarked, cpuMarked });
+  const rec = { myBingos: 0, cpuBingos: 0 };
+
+  const lose = celebrationFor({ outcome: out('lose', 3, 18), record: rec, target: 1 });
+  assert.equal(lose.text, '빙고 줄 수가 0줄로 같아서 표시한 칸 수로 정했어요. 나 3칸 · 말랑이 18칸으로 말랑이가 이겼어요.');
+  const win = celebrationFor({ outcome: out('win', 15, 12), record: rec, target: 1 });
+  assert.equal(win.text, '빙고 줄 수가 0줄로 같아서 표시한 칸 수로 정했어요. 나 15칸 · 말랑이 12칸으로 내가 이겼어요!');
+  const draw = celebrationFor({ outcome: out('draw', 14, 14), record: { myBingos: 1, cpuBingos: 1 }, target: 2 });
+  assert.equal(draw.text, '내 빙고 1줄 · 말랑이 1줄. 표시한 칸도 14칸으로 같아서 비겼어요.');
+  const differ = celebrationFor({ outcome: out('win', 10, 20), record: { myBingos: 1, cpuBingos: 0 }, target: 2 });
+  assert.equal(differ.text, '내 빙고 1줄 · 말랑이 0줄. 내가 이겼어요!');
+
+  assert.equal(tieBreakLine(out('lose', 3, 18), rec), '줄 수가 같아서 표시한 칸 수로 정했어요. 나 3칸 · 컴퓨터 18칸.');
+  assert.equal(tieBreakLine(out('draw', 14, 14), rec), '표시한 칸도 14칸으로 같아요.');
+  assert.equal(tieBreakLine(out('win', 10, 20), { myBingos: 1, cpuBingos: 0 }), null);
+  assert.equal(tieBreakLine({ result: 'lose', reason: 'target', atCall: 9 }, rec), null);
+});
+
+test('U3c 안내 문구: 조각 사이 문장 끝 부호가 없으면 마침표를 넣는다', async () => {
+  const { joinFeedback } = await import('../js/ui/game.js');
+  assert.equal(joinFeedback(['✕ 시간 초과! 정답은 Em7', '컴퓨터가 빙고를 만들었어요.']), '✕ 시간 초과! 정답은 Em7. 컴퓨터가 빙고를 만들었어요.');
+  assert.equal(joinFeedback(['✓ 정답! Dm7', '빙고!']), '✓ 정답! Dm7. 빙고!');
+  assert.equal(joinFeedback(['✕ 아쉬워요. 정답은 G7 (V7)', '컴퓨터가 빙고를 만들었어요.']), '✕ 아쉬워요. 정답은 G7 (V7). 컴퓨터가 빙고를 만들었어요.');
+  assert.equal(joinFeedback(['✕ 시간 초과! 정답은 Em7']), '✕ 시간 초과! 정답은 Em7');
+  assert.equal(joinFeedback(['빙고!', '컴퓨터가 빙고를 만들었어요.']), '빙고! 컴퓨터가 빙고를 만들었어요.');
+});
+
 // ---- U4 설정 검사 (7.1, 부록 B.6) ----
 
 test('U4 sanitizeSettings: tileColors·sfxOn은 없으면 켬, 불리언이 아니면 기본값, false는 그대로', async () => {

@@ -19,13 +19,27 @@ export const CELEBRATE_LINES = {
 /**
  * 끝난 판으로 축하 창의 글과 표정을 고른다 (4.5 표).
  * @param {object} options
- * @param {{result: 'win'|'lose'|'draw', reason: 'target'|'deck', atCall: number}} options.outcome ended 이벤트 값
+ * @param {{result: 'win'|'lose'|'draw', reason: 'target'|'deck', atCall: number, myMarked?: number, cpuMarked?: number}} options.outcome
+ *   ended 이벤트 값. 표시 칸 수가 있으면 줄 수가 같은 판에서 승패 이유로 쓴다
  * @param {{myBingos: number, cpuBingos: number}} options.record 같은 이벤트의 기록
  * @param {number|null} [options.lastLine] 이긴 판에서 마지막으로 생긴 내 빙고 줄 번호
  * @param {number} [options.target] 목표 줄 수
  * @returns {{title: string, tone: 'celebrate'|'plain', text: string, mood: string, line: string|null, confetti: number}}
  *   confetti는 색종이 조각 수 (0이면 없음)
  */
+/**
+ * 카드를 다 불러 끝난 판의 설명. 빙고 줄 수가 같으면 표시한 칸 수로 승패를 정하므로 (judge.decideOutcome)
+ * 그 이유와 칸 수를 같이 쓴다. 칸 수를 모르면 줄 수만 쓴다.
+ */
+function deckText(outcome, record, tail) {
+  const lines = `내 빙고 ${record.myBingos}줄 · 말랑이 ${record.cpuBingos}줄`;
+  const known = Number.isInteger(outcome.myMarked) && Number.isInteger(outcome.cpuMarked);
+  if (record.myBingos !== record.cpuBingos || !known) return `${lines}. ${tail}`;
+  if (outcome.result === 'draw') return `${lines}. 표시한 칸도 ${outcome.myMarked}칸으로 같아서 비겼어요.`;
+  return `빙고 줄 수가 ${record.myBingos}줄로 같아서 표시한 칸 수로 정했어요. `
+    + `나 ${outcome.myMarked}칸 · 말랑이 ${outcome.cpuMarked}칸으로 ${tail}`;
+}
+
 export function celebrationFor({ outcome, record, lastLine = null, target = 1 }) {
   const n = outcome.atCall;
   if (outcome.reason === 'deck') {
@@ -33,7 +47,7 @@ export function celebrationFor({ outcome, record, lastLine = null, target = 1 })
     return {
       title: '카드를 다 불렀어요',
       tone: 'plain',
-      text: `내 빙고 ${record.myBingos}줄 · 말랑이 ${record.cpuBingos}줄. ${tail}`,
+      text: deckText(outcome, record, tail),
       mood: { win: 'sad', lose: 'happy', draw: 'wow' }[outcome.result],
       line: null,
       confetti: outcome.result === 'win' ? CONFETTI_PIECES.full : 0,

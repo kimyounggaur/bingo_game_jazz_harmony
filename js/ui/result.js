@@ -44,6 +44,17 @@ export function finishedBoard(match, side, label) {
   return view;
 }
 
+/**
+ * 카드를 다 불렀는데 빙고 줄 수가 같은 판: 표시한 칸 수로 정한 이유 (judge.decideOutcome).
+ * 해당 없거나 칸 수를 모르면 null.
+ */
+export function tieBreakLine(outcome, record) {
+  if (outcome.reason !== 'deck' || record.myBingos !== record.cpuBingos) return null;
+  if (!Number.isInteger(outcome.myMarked) || !Number.isInteger(outcome.cpuMarked)) return null;
+  if (outcome.result === 'draw') return `표시한 칸도 ${outcome.myMarked}칸으로 같아요.`;
+  return `줄 수가 같아서 표시한 칸 수로 정했어요. 나 ${outcome.myMarked}칸 · 컴퓨터 ${outcome.cpuMarked}칸.`;
+}
+
 export function resultScreen(ctx) {
   const last = ctx.last;
   if (!last) {
@@ -62,6 +73,7 @@ export function resultScreen(ctx) {
     ? `${outcome.atCall}번째 호출에서 끝났어요.`
     : `카드 ${record.calls}장을 모두 호출했어요.`;
   const scoreLine = `내 빙고 ${record.myBingos}줄 · 컴퓨터 ${record.cpuBingos}줄 (목표 ${target}줄)`;
+  const tieLine = tieBreakLine(outcome, record);
 
   const againButton = h('button', { type: 'button', class: 'btn btn--primary result__again', onClick: again }, '한 판 더');
 
@@ -94,7 +106,8 @@ export function resultScreen(ctx) {
         record.result === 'win' ? starIcon('result__star') : null,
         HEADLINES[record.result]),
       h('p', { class: 'result__sub' }, sub),
-      h('p', { class: 'result__score' }, scoreLine)),
+      h('p', { class: 'result__score' }, scoreLine),
+      tieLine ? h('p', { class: 'result__sub result__tie' }, tieLine) : null),
 
     // 새 기록: 항목마다 노란 딱지 (게임-리마스터-설계문서 4.7)
     bests.length > 0
