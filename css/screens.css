@@ -40,8 +40,9 @@
 
 .home__tools {
   display: flex;
-  gap: 2px;
+  gap: 6px;
   flex: none;
+  padding-bottom: 4px;
 }
 
 .iconbtn {
@@ -52,24 +53,18 @@
   min-width: 50px;
   min-height: 48px;
   padding: 4px 2px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
+  /* 바탕, 테두리, 그림자는 base.css의 젤리 규칙 (설계 10.3) */
+  border-radius: var(--radius-sm);
   color: var(--ink-2);
   font-family: inherit;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-.iconbtn:active:not([aria-disabled="true"]) {
-  background: var(--surface-2);
 }
 
 @media (hover: hover) {
   .iconbtn:hover:not([aria-disabled="true"]) {
-    background: var(--surface-2);
+    --fill: var(--surface-2);
     color: var(--ink);
   }
 }

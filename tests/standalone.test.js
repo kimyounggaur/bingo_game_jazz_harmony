@@ -28,3 +28,25 @@ test('build-standalone: 한 파일 HTML을 오류 없이 빌드한다', async ()
     await rm(outPath, { force: true });
   }
 });
+
+// U8 한 파일판 글꼴 (게임-리마스터-설계문서 13.1): 글꼴 3개가 data URL로 들어간다
+test('U8 build-standalone: @font-face 3개의 주소가 모두 data:font/woff2 이다', async () => {
+  const outPath = path.join(os.tmpdir(), `jazz-bingo-font-test-${process.pid}-${Date.now()}.html`);
+  try {
+    await execFileAsync(process.execPath, [SCRIPT, outPath], { cwd: ROOT });
+    const html = await readFile(outPath, 'utf8');
+    const faces = html.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+    assert.equal(faces.length, 3);
+    for (const face of faces) {
+      const urls = [...face.matchAll(/url\('([^']{0,40})/g)].map((m) => m[1]);
+      assert.equal(urls.length, 1, face.slice(0, 80));
+      assert.ok(urls[0].startsWith('data:font/woff2;base64,'), urls[0]);
+    }
+    for (const left of ['href="fonts/', "url('../", 'rel="preload"']) {
+      assert.equal(html.includes(left), false, `남으면 안 된다: ${left}`);
+    }
+    assert.ok(html.includes('SIL OPEN FONT LICENSE'), '글꼴 라이선스 글이 들어가야 한다');
+  } finally {
+    await rm(outPath, { force: true });
+  }
+});

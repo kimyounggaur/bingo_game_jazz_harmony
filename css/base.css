@@ -1,62 +1,170 @@
-/* 바탕: 색, 글자, 버튼, 입력, 카드, 대화 상자
-   색과 글꼴은 임시 디자인이다 (설계 문서 10.8: 시각 디자인은 별도 시안에서 정한다). */
+/* 바탕: 글꼴, 색, 글자, 버튼, 입력, 카드, 대화 상자, 움직임
+   색과 모양은 게임-리마스터-설계문서(A 말랑 젤리) 3장 값이다.
+   색 값은 :root에만 적고, 다른 규칙은 var(--…)만 쓴다 (설계 10.2). */
+
+@font-face {
+  font-family: 'JB Jua';
+  src: url('../fonts/jua-app.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JB Fredoka';
+  src: url('../fonts/fredoka-app.woff2') format('woff2');
+  font-weight: 500 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JB Music';
+  src: url('../fonts/music-app.woff2') format('woff2');
+  unicode-range: U+266D, U+266F; /* ♭ ♯ */
+  font-display: swap;
+}
 
 :root {
   color-scheme: light dark;
-  --bg: #f5efe3;
-  --surface: #fffdf7;
-  --surface-2: #ece4d3;
-  --ink: #1d2330;
-  --ink-2: #454c5c;
-  --muted: #646b7a;
-  --line: #d6ccb8;
-  --line-strong: #b3a68b;
-  --primary: #1f3a6e;
-  --primary-hover: #17305c;
-  --primary-ink: #ffffff;
-  --primary-soft: #dbe4f5;
-  --accent: #c27a12;
-  --accent-ink: #7a4a05;
-  --accent-soft: #f6e4bd;
-  --good: #1b7a48;
-  --good-soft: #dff1e5;
-  --bad: #b3261e;
-  --bad-soft: #f8dedb;
-  --focus: #0b62d6;
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --shadow: 0 1px 2px rgba(29, 35, 48, 0.06), 0 6px 20px rgba(29, 35, 48, 0.07);
-  --radius: 16px;
-  --radius-sm: 11px;
+
+  /* 바탕과 글자 (설계 3.1) */
+  --bg: #FFF5EC;
+  --surface: #FFFFFF;
+  --surface-2: #FFEADB;
+  --ink: #34283A;
+  --ink-2: #4A3B57;
+  --muted: #65566A;
+  --line: #F2D8C9;
+  --line-strong: #C9AFA0;
+  --primary: #FF9EB1;
+  --primary-rim: #E57391;
+  --primary-hover: #FF8FB1;
+  --primary-ink: #34283A;
+  --primary-soft: #FFE3E8;
+  --accent: #FFD66B;
+  --accent-rim: #E0B13F;
+  --accent-ink: #34283A;
+  --accent-soft: #FFF1B8;
+  --good: #17734A;
+  --good-soft: #DDF7EA;
+  --bad: #B42840;
+  --bad-soft: #FFE3E8;
+  --celebrate: #B23A5E;
+  --focus: #6E5BD0;
+  --series-1: #6E5BD0;
+  --series-2: #B5601A;
+  --overlay: rgba(52, 40, 58, 0.55);
+
+  /* 4장에서 바로 적은 색을 변수로 옮긴 것 (설계 10.2) */
+  --timer: #1F8A62;
+  --timer-low: #C2304F;
+  --switch-on: #86D3B2;
+  --switch-thumb: #FFFFFF;
+  --guide: #8B79E0;
+  --mini-mark: #AFA0F2;
+  --mascot-ink: #34283A;
+
+  /* 칸 색: 코드 성질별 (설계 3.2) */
+  --q-maj7-bg: #C9F2E1;
+  --q-maj7-rim: #86D3B2;
+  --q-m7-bg: #E3DCFF;
+  --q-m7-rim: #AFA0F2;
+  --q-7-bg: #FFDDB8;
+  --q-7-rim: #F2AE66;
+  --q-m7b5-bg: #FFD5E4;
+  --q-m7b5-rim: #EE97B8;
+  --q-ext-bg: #D3E9FF;
+  --q-ext-rim: #8DBFEE;
+  --q-plain-bg: #FFFFFF;
+  --q-plain-rim: #F2D8C9;
+
+  /* 칸 상태 (설계 3.3) */
+  --tile-marked-bg: #4A3B57;
+  --tile-marked-rim: #2E2338;
+  --tile-marked-ink: #FFF5EC;
+  --badge-check-bg: #FFD66B;
+  --badge-ring: #34283A;
+  --badge-x-bg: #FF9EB1;
+  --tile-wrong-rim: #D63D63;
+  --line-glow: #FFB547;
+  --sounding: #FFD66B;
+
+  /* 모양 (설계 3.4) */
+  --radius: 22px;
+  --radius-sm: 14px;
+  --radius-btn: 16px;
+  --radius-btn-lg: 18px;
+  --radius-tile: 16px;
+  --radius-plate: 24px;
+  --border: 2px;
+  --lift: 0 4px 0;
+  --lift-sm: 0 3px 0;
+  --shadow: none;
+
+  /* 글꼴 (설계 3.5). 본문은 기기 글꼴 */
   --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
     "Noto Sans KR", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+  --font-display: 'JB Jua', var(--font);
+  --font-chord: 'JB Fredoka', 'JB Music', var(--font);
+  --font-num: 'JB Fredoka', var(--font);
 }
 
+/* 밤 젤리 (설계 3장 어두운 값, 10.5) */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #13161d;
-    --surface: #1b1f29;
-    --surface-2: #262b38;
-    --ink: #eef0f5;
-    --ink-2: #c5cad6;
-    --muted: #9aa2b1;
-    --line: #323848;
-    --line-strong: #505870;
-    --primary: #3d6cc4;
-    --primary-hover: #4a78d0;
-    --primary-ink: #ffffff;
-    --primary-soft: #22304d;
-    --accent: #e8a33a;
-    --accent-ink: #f3c477;
-    --accent-soft: #43361c;
-    --good: #5fcf8f;
-    --good-soft: #173526;
-    --bad: #ff8a80;
-    --bad-soft: #43201d;
-    --focus: #8ab4ff;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --bg: #1D1A2A;
+    --surface: #2A2540;
+    --surface-2: #241F38;
+    --ink: #F6F0FF;
+    --ink-2: #E4DAF5;
+    --muted: #C9BEDC;
+    --line: #443B5E;
+    --line-strong: #6A5F8C;
+    --primary: #FF9EB1;
+    --primary-rim: #C2557A;
+    --primary-hover: #FF8FB1;
+    --primary-ink: #2A2140;
+    --primary-soft: #5A2840;
+    --accent: #FFD66B;
+    --accent-rim: #C99A2E;
+    --accent-ink: #2A2140;
+    --accent-soft: #4A3F1E;
+    --good: #7EE0B5;
+    --good-soft: #1F4D3F;
+    --bad: #FF8FA8;
+    --bad-soft: #5A2840;
+    --celebrate: #FF9EB1;
+    --focus: #FFD66B;
+    --series-1: #B8A9FF;
+    --series-2: #F0A55A;
+    --overlay: rgba(10, 8, 20, 0.66);
+
+    --timer: #7EE0B5;
+    --timer-low: #FF8FA8;
+    --guide: #B8A9FF;
+    --mini-mark: #8B79E0;
+    --mascot-ink: #1D1A2A;
+
+    --q-maj7-bg: #1F4D3F;
+    --q-maj7-rim: #3FA07D;
+    --q-m7-bg: #352C66;
+    --q-m7-rim: #8B79E0;
+    --q-7-bg: #5A3A16;
+    --q-7-rim: #D98B3A;
+    --q-m7b5-bg: #5A2840;
+    --q-m7b5-rim: #E0607F;
+    --q-ext-bg: #1E3A5C;
+    --q-ext-rim: #5E9BD8;
+    --q-plain-bg: #2A2540;
+    --q-plain-rim: #443B5E;
+
+    --tile-marked-bg: #FFD66B;
+    --tile-marked-rim: #C99A2E;
+    --tile-marked-ink: #2A2140;
+    --badge-check-bg: #FFFFFF;
+    --badge-ring: #1D1A2A;
+    --badge-x-bg: #FF9EB1;
+    --tile-wrong-rim: #FF6B8E;
+    --line-glow: #FF9EB1;
+    --sounding: #FFFFFF;
   }
 }
 
@@ -85,6 +193,8 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
+  /* 주아는 굵기가 하나뿐이라 가짜 굵게를 막는다. 기기 글꼴은 원래 굵기를 그대로 쓴다. */
+  font-synthesis: none;
 }
 
 h1,
@@ -159,29 +269,32 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .page-head__title {
-  font-size: 1.5rem;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 .section-title {
-  font-size: 1.05rem;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
   font-weight: 800;
   margin-bottom: 10px;
 }
 
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: var(--border) solid var(--line);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: var(--lift) var(--line);
   padding: 18px 16px;
   display: grid;
   gap: 14px;
 }
 
 .card__title {
-  font-size: 1.1rem;
+  font-family: var(--font-display);
+  font-size: 1.18rem;
   font-weight: 800;
 }
 
@@ -194,7 +307,7 @@ h2[tabindex="-1"]:focus-visible {
 .notice {
   background: var(--accent-soft);
   color: var(--ink);
-  border: 1px solid var(--accent);
+  border: var(--border) solid var(--accent);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   font-size: 0.92rem;
@@ -254,7 +367,22 @@ h2[tabindex="-1"]:focus-visible {
   }
 }
 
-/* ----- 버튼 ----- */
+/* ----- 버튼 (젤리 모양, 설계 10.3) -----
+   --fill(바탕)과 --rim(테두리·그림자) 두 변수로 종류를 나눈다. */
+
+.btn,
+.iconbtn {
+  background: var(--fill, var(--surface));
+  border: var(--border) solid var(--rim, var(--line));
+  box-shadow: var(--lift) var(--rim, var(--line));
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, background-color 0.12s ease;
+}
+
+.btn:active:not(:disabled):not([aria-disabled="true"]),
+.iconbtn:active:not([aria-disabled="true"]) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--rim, var(--line));
+}
 
 .btn {
   display: inline-flex;
@@ -263,29 +391,24 @@ h2[tabindex="-1"]:focus-visible {
   gap: 6px;
   min-height: 46px;
   padding: 8px 18px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 13px;
-  background: var(--surface);
+  border-radius: var(--radius-btn);
   color: var(--ink);
+  font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 1.02rem;
   line-height: 1.25;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.06s ease;
 }
 
-.btn:hover:not(:disabled) {
-  border-color: var(--ink-2);
-}
-
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
+.btn:hover:not(:disabled):not([aria-disabled="true"]) {
+  --rim: var(--line-strong);
 }
 
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
+  box-shadow: none;
   cursor: default;
 }
 
@@ -293,66 +416,73 @@ h2[tabindex="-1"]:focus-visible {
 .btn[aria-disabled="true"],
 .iconbtn[aria-disabled="true"] {
   opacity: 0.5;
+  box-shadow: none;
   cursor: default;
 }
 
 .btn--primary {
-  background: var(--primary);
-  border-color: var(--primary);
+  --fill: var(--primary);
+  --rim: var(--primary-rim);
   color: var(--primary-ink);
 }
 
-.btn--primary:hover:not(:disabled) {
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
+.btn--primary:hover:not(:disabled):not([aria-disabled="true"]) {
+  --fill: var(--primary-hover);
+  --rim: var(--primary-rim);
 }
 
 .btn--ghost {
-  background: transparent;
-  border-color: transparent;
+  --fill: transparent;
+  --rim: transparent;
   color: var(--ink-2);
 }
 
-.btn--ghost:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: transparent;
+.btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  --fill: var(--surface-2);
+  --rim: transparent;
 }
 
+/* 위험 버튼: 빨강 글자, 옅은 빨강 바탕, 빨강 테두리 (설계 4.6) */
 .btn--danger {
-  background: var(--bad);
-  border-color: var(--bad);
-  color: #ffffff;
+  --fill: var(--bad-soft);
+  --rim: var(--bad);
+  color: var(--bad);
 }
 
-@media (prefers-color-scheme: dark) {
-  .btn--danger {
-    color: #2a0b08;
-  }
+.btn--danger:hover:not(:disabled):not([aria-disabled="true"]) {
+  --rim: var(--bad);
 }
 
 .btn--danger-ghost {
+  --fill: transparent;
+  --rim: var(--bad);
   color: var(--bad);
-  border-color: var(--bad);
-  background: transparent;
+}
+
+.btn--danger-ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  --fill: var(--bad-soft);
+  --rim: var(--bad);
 }
 
 .btn--sm {
+  --lift: var(--lift-sm);
   min-height: 38px;
   padding: 6px 12px;
-  font-size: 0.92rem;
-  border-radius: 11px;
+  font-size: 0.94rem;
+  border-radius: var(--radius-sm);
 }
 
 .btn--xl {
   width: 100%;
   min-height: 64px;
-  font-size: 1.3rem;
+  font-size: 1.32rem;
   font-weight: 800;
-  border-radius: 18px;
+  border-radius: var(--radius-btn-lg);
 }
 
 .btn__sub {
   display: block;
+  font-family: var(--font);
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--muted);
@@ -415,8 +545,8 @@ h2[tabindex="-1"]:focus-visible {
   grid-auto-columns: 1fr;
   gap: 4px;
   padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 
@@ -456,17 +586,17 @@ h2[tabindex="-1"]:focus-visible {
 
 .seg__input:checked + .seg__label {
   background: var(--surface);
-  border-color: var(--primary);
+  border-color: var(--primary-rim);
   color: var(--ink);
   font-weight: 800;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 2px 0 var(--primary-rim);
 }
 
 .seg__input:checked + .seg__label::before {
   content: "✓";
   flex: none;
   font-size: 0.8em;
-  color: var(--primary);
+  color: var(--primary-rim);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -494,7 +624,7 @@ h2[tabindex="-1"]:focus-visible {
   height: 30px;
   margin: 0;
   border-radius: 999px;
-  border: 1.5px solid var(--line-strong);
+  border: var(--border) solid var(--line-strong);
   background: var(--surface-2);
   position: relative;
   cursor: pointer;
@@ -504,8 +634,8 @@ h2[tabindex="-1"]:focus-visible {
 .switch__input::before {
   content: "";
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 2.5px;
+  left: 2.5px;
   width: 21px;
   height: 21px;
   border-radius: 50%;
@@ -513,14 +643,16 @@ h2[tabindex="-1"]:focus-visible {
   transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
+/* 켬: 민트 바탕, 흰 손잡이, 진한 테두리 (설계 4.10) */
 .switch__input:checked {
-  background: var(--primary);
-  border-color: var(--primary);
+  background: var(--switch-on);
+  border-color: var(--ink);
 }
 
 .switch__input:checked::before {
   transform: translateX(20px);
-  background: #ffffff;
+  background: var(--switch-thumb);
+  box-shadow: 0 0 0 1.5px var(--ink);
 }
 
 .switch__label {
@@ -530,7 +662,7 @@ h2[tabindex="-1"]:focus-visible {
 
 .textarea {
   width: 100%;
-  border: 1.5px solid var(--line-strong);
+  border: var(--border) solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
   padding: 10px;
@@ -561,8 +693,9 @@ h2[tabindex="-1"]:focus-visible {
 
 .stat {
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: var(--border) solid var(--line);
   border-radius: var(--radius-sm);
+  box-shadow: var(--lift-sm) var(--line);
   padding: 12px;
   display: grid;
   gap: 2px;
@@ -576,11 +709,10 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .stat__value {
+  font-family: var(--font-num);
   font-size: 1.6rem;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
 }
 
 .stat__note {
@@ -636,9 +768,9 @@ h2[tabindex="-1"]:focus-visible {
   display: flex;
   gap: 4px;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border: 1px solid var(--line);
+  border: var(--border) solid var(--line);
 }
 
 .tabs__tab {
@@ -668,7 +800,7 @@ h2[tabindex="-1"]:focus-visible {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(15, 18, 26, 0.55);
+  background: var(--overlay);
   overflow-y: auto;
 }
 
@@ -677,10 +809,10 @@ h2[tabindex="-1"]:focus-visible {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
-  padding: 20px 18px 16px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--lift) var(--line);
+  padding: 20px 18px 18px;
   display: grid;
   gap: 14px;
 }
@@ -690,8 +822,10 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 .modal__title {
-  font-size: 1.2rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
   font-weight: 800;
+  line-height: 1.3;
 }
 
 .modal__body {
@@ -749,11 +883,11 @@ html.has-dock .toast-box {
   max-width: 480px;
   background: var(--ink);
   color: var(--bg);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   padding: 10px 16px;
   font-weight: 600;
   font-size: 0.95rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--lift-sm) var(--line-strong);
 }
 
 .boot-note,
@@ -763,6 +897,37 @@ html.has-dock .toast-box {
   padding: 16px;
   text-align: center;
   color: var(--ink-2);
+}
+
+/* ----- 움직임 (설계 5장, 부록 B.2). transform과 opacity만 바꾼다 ----- */
+
+@keyframes jelly-pop {
+  0% { transform: scale(0.9); }
+  45% { transform: scale(1.08); }
+  75% { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+
+@keyframes jelly-wobble {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-5deg); }
+  55% { transform: rotate(4deg); }
+  80% { transform: rotate(-2deg); }
+}
+
+@keyframes badge-in {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes float-up {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes confetti-fall {
+  from { transform: translateY(-10vh) rotate(0); }
+  to { transform: translateY(100vh) rotate(540deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
