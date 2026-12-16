@@ -28,13 +28,15 @@
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--accent-ink);
+  color: var(--ink-2);
 }
 
+/* 앱 제목: 주아 (설계 4.10) */
 .home__title {
-  font-size: 1.45rem;
-  font-weight: 900;
-  letter-spacing: -0.03em;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 400;
+  letter-spacing: 0;
   line-height: 1.2;
 }
 
@@ -218,12 +220,13 @@
   gap: 2px 12px;
   align-items: center;
   padding: 12px 14px;
-  border: 1.5px solid var(--line);
-  border-radius: 16px;
+  border: var(--border) solid var(--line);
+  border-radius: 18px;
   background: var(--surface);
+  box-shadow: var(--lift) var(--line);
   color: var(--ink);
   pointer-events: none;
-  transition: border-color 0.12s ease, background-color 0.12s ease;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .choice__num {
@@ -236,8 +239,9 @@
   place-items: center;
   background: var(--surface-2);
   color: var(--ink-2);
-  font-size: 1.1rem;
-  font-weight: 900;
+  font-family: var(--font-num);
+  font-size: 1.2rem;
+  font-weight: 600;
 }
 
 .choice__name,
@@ -252,7 +256,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 8px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 400;
   line-height: 1.3;
 }
 
@@ -292,17 +298,21 @@
   }
 }
 
+/* 고른 카드: 테두리·그림자 --ink, 오른쪽 위 노란 체크 동그라미 (설계 4.10) */
 .choice__input:checked + .choice {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  box-shadow: inset 0 0 0 1px var(--primary);
+  border-color: var(--ink);
+  box-shadow: var(--lift) var(--ink);
 }
 
-.choice__input:checked + .choice .choice__num,
-.choice__input:checked + .choice .choice__mark {
+.choice__input:checked + .choice .choice__num {
   background: var(--primary);
-  border-color: var(--primary);
   color: var(--primary-ink);
+}
+
+.choice__input:checked + .choice .choice__mark {
+  background: var(--accent);
+  border-color: var(--ink);
+  color: var(--accent-ink);
 }
 
 .choice__input:focus-visible + .choice {
@@ -317,7 +327,7 @@
   border: 1px solid var(--accent);
   border-radius: 999px;
   background: var(--accent-soft);
-  color: var(--accent-ink);
+  color: var(--ink);
   font-size: 0.68rem;
   font-weight: 800;
   line-height: 1.5;
@@ -344,7 +354,7 @@
   align-items: flex-start;
   gap: 6px;
   font-size: 0.82rem;
-  color: var(--accent-ink);
+  color: var(--ink-2);
 }
 
 .field__warn-icon {
@@ -356,7 +366,7 @@
   margin-top: 2px;
   border-radius: 50%;
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-ink);
   font-size: 0.7rem;
   font-weight: 900;
   line-height: 1;
@@ -405,8 +415,9 @@
 
 .fold__title {
   flex: none;
-  font-size: 0.98rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 400;
 }
 
 .fold__value {
@@ -492,10 +503,10 @@
   align-items: center;
   min-height: 32px;
   padding: 2px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink-2);
+  background: var(--surface-2);
+  color: var(--ink);
   font-family: inherit;
   font-size: 0.75rem;
   font-weight: 700;
@@ -523,11 +534,13 @@
 /* 단계 카드 안의 예시 (버튼 아님) */
 .chip--static {
   min-height: 0;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-color: transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface-2);
-  font-size: 0.72rem;
+  font-family: var(--font-chord);
+  font-size: 0.8rem;
+  font-weight: 500;
   cursor: inherit;
 }
 
@@ -543,17 +556,17 @@
 
 .btn--start {
   width: 100%;
-  min-height: 58px;
+  min-height: 56px;
   gap: 8px;
-  border-radius: 16px;
-  font-size: 1.2rem;
-  font-weight: 800;
+  border-radius: var(--radius-btn-lg);
+  font-size: 20px;
+  font-weight: 400;
 }
 
 .btn--start .btn__sub {
   display: inline;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 400;
   color: inherit;
   opacity: 0.85;
 }
@@ -566,7 +579,7 @@
   }
 
   .home__title {
-    font-size: 1.3rem;
+    font-size: 1.4rem;
   }
 }
 
@@ -608,7 +621,7 @@
   .chip,
   .fold,
   .choice {
-    border: 1px solid CanvasText;
+    border: var(--border) solid CanvasText;
   }
 
   .choice__mark {
