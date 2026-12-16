@@ -1,4 +1,4 @@
-// 한 파일 버전 만들기: CSS, Tone.js, 앱 코드, 피아노 샘플을 HTML 하나에 넣는다.
+// 한 파일 버전 만들기: CSS, 글꼴, Tone.js, 앱 코드, 피아노 샘플을 HTML 하나에 넣는다.
 // 그 파일은 웹 서버 없이 두 번 눌러 열 수 있다 (file://).
 // 실행: npm run standalone   (다른 곳에 만들려면: node tools/build-standalone.mjs 경로/이름.html)
 //
@@ -74,11 +74,21 @@ const { SAMPLE_NOTES, sampleFile } = await import('../js/audio.js');
 
 let html = await read('index.html');
 
-// 1) CSS
+// 1) CSS와 글꼴: CSS 속 글꼴 주소 url('../fonts/x.woff2')만 data URL로 바꿔 넣는다 (게임-리마스터-설계문서 B.8)
 const cssFiles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">\r?\n?/g)].map((m) => m[1]);
 if (cssFiles.length === 0) throw new Error('index.html 에 스타일시트가 없다');
-const css = (await Promise.all(cssFiles.map(read))).join('\n');
-if (/url\(/.test(css)) throw new Error('CSS 가 다른 파일을 가리킨다 (url). 한 파일에 넣을 수 없다');
+const FONT_URL = /url\('\.\.\/fonts\/([\w.-]+\.woff2)'\)/g;
+let css = (await Promise.all(cssFiles.map(read))).join('\n');
+const fontData = new Map();
+for (const [, file] of css.matchAll(FONT_URL)) {
+  if (!fontData.has(file)) fontData.set(file, (await readFile(path.join(ROOT, 'fonts', file))).toString('base64'));
+}
+css = css.replace(FONT_URL, (_, file) => `url('data:font/woff2;base64,${fontData.get(file)}')`);
+if (/url\((?!'data:font\/woff2;base64,)/.test(css)) {
+  throw new Error('CSS 가 글꼴 말고 다른 파일을 가리킨다 (url). 한 파일에 넣을 수 없다');
+}
+// 글꼴은 CSS 안에 들어갔으니 미리 불러오기 줄은 뺀다
+html = html.replace(/<link rel="preload" href="fonts\/[^"]+"[^>]*>\r?\n?/g, '');
 let first = true;
 html = html.replace(/<link rel="stylesheet" href="([^"]+)">\r?\n?/g, () => {
   if (!first) return '';
@@ -115,18 +125,25 @@ html = replaceOnce(html, /<!-- fallback:start -->[\s\S]*?<!-- fallback:end -->/,
 // 6) 출처와 라이선스 (파일 맨 위 주석)
 const toneLicense = (await read('js/vendor/Tone.LICENSE.md')).trim();
 const audioLicense = (await read('audio/LICENSE.txt')).trim();
+const fontLicenses = [];
+for (const [name, file] of [['주아 (Jua)', 'OFL-Jua.txt'], ['Fredoka', 'OFL-Fredoka.txt'], ['Noto Music', 'OFL-NotoMusic.txt']]) {
+  fontLicenses.push(`[글꼴: ${name}. 앱에서 쓰는 글자만 잘라 넣었다]\n${(await read(`fonts/${file}`)).trim()}`);
+}
+// 주석 안에 -- 가 생기지 않게 이어진 - 사이에 빈칸을 넣는다
 const noticeText = `이 파일은 tools/build-standalone.mjs 가 만든 한 파일 버전이다. 직접 고치지 말고 원본을 고친 뒤 다시 만든다.
 
 [Tone.js]
 ${toneLicense}
 
 [피아노 샘플]
-${audioLicense}`.replace(/--/g, '- -');
+${audioLicense}
+
+${fontLicenses.join('\n\n')}`.replace(/-(?=-)/g, '- ');
 const notice = `<!--\n${noticeText}\n-->`;
 // 글자 인코딩 선언(meta charset)이 파일 앞쪽 1024바이트 안에 있어야 하므로, 긴 주석은 그 뒤에 둔다
 html = replaceOnce(html, /<meta name="viewport"[^>]*>\r?\n/, `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n${notice}\n`, 'viewport');
 
-for (const left of ['href="css/', 'src="js/', "from './"]) {
+for (const left of ['href="css/', 'href="fonts/', 'src="js/', "from './", "url('../"]) {
   if (html.includes(left)) throw new Error(`한 파일 버전에 바깥 파일 참조가 남았다: ${left}`);
 }
 

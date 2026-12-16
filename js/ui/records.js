@@ -3,7 +3,7 @@
 import { CHORDS, chordVoicing } from '../theory.js';
 import { MODES } from '../modes.js';
 import { bests, dailySeries, filterRecords, percentText, weakChords } from '../stats.js';
-import { h, replace, radioGroup, statTile } from './dom.js';
+import { h, svg, replace, radioGroup, numberParts, statTile } from './dom.js';
 import { lineChart, niceMax } from './chart.js';
 
 function downloadText(filename, text) {
@@ -118,10 +118,10 @@ export function recordsScreen(ctx, params = {}) {
 
     replace(body,
       h('section', { class: 'stats', 'aria-label': '요약' },
-        statTile(days ? '최근 30일 판 수' : '전체 판 수', `${periodGames}판`, periodGames ? `${periodWins}승 · 승률 ${percentText(periodWins / periodGames)}` : null),
-        statTile('가장 적은 호출 빙고', best.fewestCalls === null ? '-' : `${best.fewestCalls}번`, '목표 1줄 기준 · 전체 기간'),
-        statTile('최고 정답률', percentText(best.bestAccuracy), '전체 기간'),
-        statTile('가장 긴 연승', `${best.winStreak}연승`, '전체 기간')),
+        statTile(days ? '최근 30일 판 수' : '전체 판 수', [String(periodGames), '판'], periodGames ? `${periodWins}승 · 승률 ${percentText(periodWins / periodGames)}` : null),
+        statTile('가장 적은 호출 빙고', best.fewestCalls === null ? '-' : [String(best.fewestCalls), '번'], '목표 1줄 기준 · 전체 기간'),
+        statTile('최고 정답률', numberParts(percentText(best.bestAccuracy)), '전체 기간'),
+        statTile('가장 긴 연승', [String(best.winStreak), '연승'], '전체 기간')),
       h('section', { class: 'card', 'aria-labelledby': 'growth-title' },
         h('h2', { class: 'card__title', id: 'growth-title' }, '성장 그래프'),
         charts.map((c) => c.el)),
@@ -133,21 +133,26 @@ export function recordsScreen(ctx, params = {}) {
             h('p', { class: 'field__hint' }, '5번 이상 호출된 코드 가운데 정답률이 낮은 순서예요. 누르면 소리를 들려드려요.'),
             h('ol', { class: 'weak' }, weak.map((w) => {
               const chord = CHORDS[w.id];
+              // 왼쪽 작은 칸은 코드 성질 색 (게임-리마스터-설계문서 4.9). 듣기는 노란 아이콘 버튼
               return h('li', { class: 'weak__item' },
+                h('span', { class: 'weak__dot', dataset: { quality: chord.quality }, 'aria-hidden': 'true' }),
+                h('div', { class: 'weak__body' },
+                  h('strong', { class: 'weak__name' }, chord.label),
+                  h('div', { class: 'weak__meter', 'aria-hidden': 'true' },
+                    h('div', { class: 'weak__fill', style: { width: `${Math.round(w.accuracy * 100)}%` } }))),
+                h('span', { class: 'weak__value' }, `${percentText(w.accuracy)}`, h('small', null, ` ${w.called}번 중 ${w.correct}번`)),
                 h('button', {
                   type: 'button',
                   class: 'weak__play',
                   'aria-label': `${chord.spoken} 듣기`,
+                  title: `${chord.label} 듣기`,
                   onClick: async () => {
                     const unlocking = ctx.audio.unlock();
                     await ctx.waitAudio(unlocking);
                     if (destroyed) return;
                     ctx.audio.playChord(chordVoicing(w.id));
                   },
-                }, chord.label),
-                h('div', { class: 'weak__meter', 'aria-hidden': 'true' },
-                  h('div', { class: 'weak__fill', style: { width: `${Math.round(w.accuracy * 100)}%` } })),
-                h('span', { class: 'weak__value' }, `${percentText(w.accuracy)}`, h('small', null, ` ${w.called}번 중 ${w.correct}번`)));
+                }, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, svg('path', { d: 'M8 5.5v13l10.5-6.5z' }))));
             })),
           ]));
     // 화면에 붙은 뒤 너비에 맞춰 다시 그린다

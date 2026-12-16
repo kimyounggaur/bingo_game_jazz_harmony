@@ -1,10 +1,34 @@
 // 복습 화면 (설계 문서 10.5)
 
-import { CHORDS, KEYS, chordVoicing, romanText } from '../theory.js';
+import { CHORDS, KEYS, chordVoicing, prettyNote, romanText, toneDiff } from '../theory.js';
 import { LINE_NAMES } from '../judge.js';
 import { answerLabels } from '../modes.js';
-import { h, replace } from './dom.js';
+import { h, svg, replace } from './dom.js';
 import { finishedBoard } from './result.js';
+import { splitLabel } from './boardview.js';
+
+// 비교 카드의 큰 칸 (게임-리마스터-설계문서 4.8). 성질 색은 data-quality로 CSS가 고른다.
+const CHECK_PATH = 'M5 12.5l4.5 4.5L19 7.5';
+const X_PATH = 'M7 7l10 10M17 7L7 17';
+const notesText = (notes) => notes.map(prettyNote).join(' · ');
+
+function bigTile(chord, kind) {
+  const [root, suffix] = splitLabel(chord.label);
+  return h('div', { class: 'rtile', dataset: { quality: chord.quality } },
+    h('span', { class: 'rtile__name' }, h('span', { class: 'rtile__root' }, root), h('span', { class: 'rtile__suffix' }, suffix)),
+    h('span', { class: `rtile__badge rtile__badge--${kind}`, 'aria-hidden': 'true' },
+      svg('svg', { viewBox: '0 0 24 24', focusable: 'false' }, svg('path', { d: kind === 'good' ? CHECK_PATH : X_PATH }))));
+}
+
+/** "같은 음: F, A, C · 정답에만: D · 누른 코드에만: E" (빈 쪽은 뺀다, T39) */
+export function diffText(answerNotes, pressedNotes) {
+  const d = toneDiff(answerNotes, pressedNotes);
+  return [
+    d.same.length ? `같은 음: ${d.same.join(', ')}` : null,
+    d.onlyA.length ? `정답에만: ${d.onlyA.join(', ')}` : null,
+    d.onlyB.length ? `누른 코드에만: ${d.onlyB.join(', ')}` : null,
+  ].filter(Boolean).join(' · ');
+}
 
 const keyLabelOfRoot = (root) => {
   const key = Object.values(KEYS).find((k) => k.tonic === root);
@@ -39,42 +63,62 @@ export function reviewScreen(ctx) {
   }
 
   function wrongItem(entry) {
-    const answers = answerLabels(mode, entry.card).join(' 또는 ');
+    const answers = answerLabels(mode, entry.card);
+    const answer = CHORDS[entry.card];
     const heardDiffers = entry.sound.kind !== 'base';
-    const roman = mode.hints(entry.sound, keys).roman;
     const pressed = entry.pressedChordId ? CHORDS[entry.pressedChordId] : null;
     const heardMidi = entry.sound.midi;
     const pressedMidi = pressed ? chordVoicing(pressed.id) : null;
+    const answerRoman = romanText(answer.id, keys);
+    const pressedRoman = pressed ? romanText(pressed.id, keys) : '';
+    const otherAnswers = answers.filter((label) => label !== answer.label);
+    const diff = pressed ? diffText(answer.notes, pressed.notes) : '';
+
+    const listen = (label, onPlay) => h('button', {
+      type: 'button',
+      class: 'btn btn--sm',
+      onClick: () => play(onPlay),
+    }, label);
+
     return h('li', { class: 'review__item' },
       h('div', { class: 'review__line' },
         h('span', { class: 'review__no' }, `호출 ${entry.number}`),
-        h('strong', { class: 'review__answer' }, `정답 ${answers}`),
-        entry.outcome === 'timeout' ? h('span', { class: 'tag tag--muted' }, '시간 초과') : null),
-      h('dl', { class: 'review__facts' },
-        heardDiffers ? h('div', null, h('dt', null, '들린 소리'), h('dd', null, entry.soundLabel)) : null,
-        h('div', null, h('dt', null, '구성음'), h('dd', null, entry.sound.tones)),
-        roman ? h('div', null, h('dt', null, '로마숫자'), h('dd', null, roman)) : null,
-        h('div', null, h('dt', null, '내가 누른 코드'), h('dd', null, pressed ? `${pressed.label} (${pressed.tones})` : '누르지 못했어요'))),
+        h('span', { class: 'tag tag--bad' }, entry.outcome === 'timeout' ? '시간 초과' : '다른 코드를 골랐어요'),
+        h('strong', { class: 'review__answer sr-only' }, `정답 ${answers.join(' 또는 ')}`)),
+      h('div', { class: 'review__pair' },
+        h('figure', { class: 'review__side' },
+          h('figcaption', { class: 'review__cap' }, '정답'),
+          bigTile(answer, 'good'),
+          h('p', { class: 'review__tones' }, notesText(answer.notes)),
+          answerRoman ? h('p', { class: 'review__roman' }, answerRoman) : null,
+          otherAnswers.length ? h('p', { class: 'review__roman' }, `${otherAnswers.join(', ')} 칸도 정답`) : null,
+          heardDiffers
+            ? h('p', { class: 'review__heard' },
+              h('span', { class: 'review__heardpill' }, `들린 소리 ${entry.soundLabel}`),
+              h('span', { class: 'review__heardtones' }, notesText(entry.sound.notes)))
+            : null),
+        h('figure', { class: 'review__side' },
+          h('figcaption', { class: 'review__cap' }, '내가 누른 코드'),
+          pressed
+            ? [
+              bigTile(pressed, 'bad'),
+              h('p', { class: 'review__tones' }, notesText(pressed.notes)),
+              pressedRoman ? h('p', { class: 'review__roman' }, pressedRoman) : null,
+            ]
+            : h('div', { class: 'rtile rtile--empty' }, '누르지 못했어요'))),
+      diff ? h('p', { class: 'review__diff' }, diff) : null,
       h('div', { class: 'review__buttons' },
-        h('button', {
-          type: 'button',
-          class: 'btn btn--sm',
-          onClick: () => play(() => {
-            ctx.audio.playChord(heardMidi);
-            playNote.textContent = `정답 소리: ${entry.soundLabel}`;
-          }),
-        }, '정답 듣기'),
+        listen('정답 듣기', () => {
+          ctx.audio.playChord(heardMidi);
+          playNote.textContent = `정답 소리: ${entry.soundLabel}`;
+        }),
+        pressed ? listen('내가 누른 코드 듣기', () => {
+          ctx.audio.playChord(pressedMidi);
+          playNote.textContent = `내가 누른 코드: ${pressed.label}`;
+        }) : null,
         pressed ? h('button', {
           type: 'button',
-          class: 'btn btn--sm',
-          onClick: () => play(() => {
-            ctx.audio.playChord(pressedMidi);
-            playNote.textContent = `내가 누른 코드: ${pressed.label}`;
-          }),
-        }, '내가 누른 코드 듣기') : null,
-        pressed ? h('button', {
-          type: 'button',
-          class: 'btn btn--sm',
+          class: 'btn btn--sm btn--yellow review__alt',
           onClick: () => play(() => {
             ctx.audio.playSequence([
               { midi: heardMidi, sec: 1.6 },

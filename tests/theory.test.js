@@ -78,6 +78,8 @@ test('로마숫자 힌트 문구', () => {
   assert.equal(romanText('Dm7', ['C', 'F']), 'C키의 ii · F키의 vi');
   assert.equal(romanText('Db7', ['C', 'F', 'Bb']), 'C키 V의 대리');
   assert.equal(romanText('Bbmaj7', ['C', 'F', 'Bb']), 'F키의 IV · B♭키의 I');
+  assert.equal(romanText('Bm7b5', ['C']), 'C키의 viiø7');
+  assert.equal(romanText('Em7b5', ['C', 'F']), 'F키의 viiø7');
 });
 
 test('역할 표: 세 키의 ii·V·I 9종과 대리 3종', () => {

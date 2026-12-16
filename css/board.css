@@ -1,4 +1,12 @@
-/* 빙고 판 (설계 문서 10.3). 상태는 색만이 아니라 모양(채움, 체크, 줄 굵기, 번호)으로도 구분한다. */
+/* 빙고 판 (설계 문서 10.3, 게임-리마스터-설계문서 4.2·10.4).
+   상태는 색만이 아니라 모양(채움, 체크·✕ 동그라미, 줄 굵기, 빛 테두리, 번호)으로도 구분한다. */
+
+/* 판 받침: 칸 판 바깥의 옅은 바탕 (설계 4.1) */
+.board-plate {
+  background: var(--surface-2);
+  border-radius: var(--radius-plate);
+  padding: 8px;
+}
 
 .board {
   --gap: 6px;
@@ -32,7 +40,14 @@
   overflow: visible;
 }
 
+/* ----- 칸: 젤리 모양 (설계 10.3). --fill 바탕, --rim 테두리·그림자 -----
+   성질 색은 --qbg/--qrim에 따로 두어, 색 끔(tiles-plain)이 고름·틀림 같은 상태 색을 덮지 않게 한다. */
+
 .cell {
+  --qbg: var(--q-plain-bg);
+  --qrim: var(--q-plain-rim);
+  --fill: var(--qbg);
+  --rim: var(--qrim);
   position: relative;
   aspect-ratio: 1;
   display: grid;
@@ -40,62 +55,116 @@
   min-width: 0;
   margin: 0;
   padding: 0 2px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 13px;
-  background: var(--surface);
+  border: var(--border) solid var(--rim);
+  border-radius: var(--radius-tile);
+  background: var(--fill);
+  box-shadow: var(--lift) var(--rim);
   color: var(--ink);
-  font-family: inherit;
-  font-size: clamp(14px, 4.1vw, 20px);
-  font-weight: 800;
+  font-family: var(--font-chord);
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease, transform 0.08s ease;
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, opacity 0.12s ease;
+}
+
+/* 칸 색 연결 (설계 10.4). 판의 칸은 기본 코드 4종뿐이다 */
+.cell[data-quality="maj7"] {
+  --qbg: var(--q-maj7-bg);
+  --qrim: var(--q-maj7-rim);
+}
+
+.cell[data-quality="m7"] {
+  --qbg: var(--q-m7-bg);
+  --qrim: var(--q-m7-rim);
+}
+
+.cell[data-quality="7"] {
+  --qbg: var(--q-7-bg);
+  --qrim: var(--q-7-rim);
+}
+
+.cell[data-quality="m7b5"] {
+  --qbg: var(--q-m7b5-bg);
+  --qrim: var(--q-m7b5-rim);
+}
+
+/* 색 끔 (설계 D2, 첫 화면 스위치) */
+html.tiles-plain .cell[data-quality] {
+  --qbg: var(--q-plain-bg);
+  --qrim: var(--q-plain-rim);
 }
 
 div.cell {
   cursor: default;
 }
 
-button.cell:hover {
-  border-color: var(--ink-2);
-}
-
-button.cell:active {
-  transform: scale(0.96);
+button.cell:active:not(.is-marked) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--rim);
 }
 
 .cell__name {
   white-space: nowrap;
 }
 
-.cell__suffix {
-  font-size: 0.8em;
-  font-weight: 700;
-  opacity: 0.92;
+/* 코드 이름: 뿌리음은 Fredoka 600, 나머지는 500 (설계 4.2) */
+.cell__root {
+  font-size: 18px;
+  font-weight: 600;
 }
 
-/* B♭maj7·Bm7♭5처럼 긴 이름은 좁은 화면(폭 360px)에서도 잘리지 않게 뒤쪽을 더 작게 쓴다 */
+.cell__suffix {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* B♭maj7·Bm7♭5처럼 긴 이름은 좁은 화면(폭 360px)에서도 칸 안에 들어가게 뒤쪽을 더 작게 쓴다 */
 .cell__name--long .cell__suffix {
-  font-size: 0.68em;
-  letter-spacing: -0.04em;
+  font-size: 12px;
+}
+
+/* 체크·✕ 동그라미: 오른쪽 위에서 바깥으로 6px 나온다 */
+.cell__check,
+.cell__x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  display: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--badge-ring);
+  color: var(--badge-ring);
 }
 
 .cell__check {
-  position: absolute;
-  top: 3px;
-  right: 5px;
-  font-size: 0.62em;
-  font-weight: 800;
-  opacity: 0;
+  background: var(--badge-check-bg);
 }
 
+.cell__x {
+  background: var(--badge-x-bg);
+}
+
+.cell__check svg,
+.cell__x svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 순서 번호 (2·3단계 빙고 줄의 ii·V·I): 왼쪽 아래 안쪽 */
 .cell__order {
   position: absolute;
-  top: -5px;
-  left: -5px;
+  bottom: 3px;
+  left: 3px;
   z-index: 2;
   display: none;
   place-items: center;
@@ -103,67 +172,79 @@ button.cell:active {
   height: 20px;
   border-radius: 50%;
   background: var(--accent);
-  color: #1d1400;
-  border: 2px solid var(--surface);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0;
+  color: var(--accent-ink);
+  border: 1.5px solid var(--badge-ring);
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .cell.has-order .cell__order {
   display: grid;
 }
 
-/* 표시한 칸: 채움 + 체크 */
+/* 고른 칸: 진한 바탕 + 밝은 글자 + 체크 동그라미 */
 .cell.is-marked {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-ink);
+  --fill: var(--tile-marked-bg);
+  --rim: var(--tile-marked-rim);
+  color: var(--tile-marked-ink);
 }
 
 .cell.is-marked .cell__check {
-  opacity: 1;
+  display: grid;
 }
 
 /* 듣는 동안에는 아직 누를 수 없다는 것을 흐리게 보여 준다 */
 .board.is-waiting button.cell:not(.is-marked) {
-  opacity: 0.66;
+  opacity: 0.72;
   cursor: default;
 }
 
+/* 방금 맞힘: 톡 튀고, 체크가 조금 늦게 나온다 */
 .cell.is-correct {
-  animation: cell-pop 0.5s ease;
-  box-shadow: 0 0 0 4px var(--good);
+  animation: jelly-pop 0.45s ease-out;
 }
 
+.cell.is-correct .cell__check {
+  animation: badge-in 0.25s ease-out 0.1s both;
+}
+
+/* 틀림: 성질 바탕 그대로, 테두리·그림자 빨강, 흔들림, ✕ 동그라미 */
 .cell.is-wrong {
-  animation: cell-shake 0.45s ease;
-  border-color: var(--bad);
-  box-shadow: 0 0 0 3px var(--bad);
+  --rim: var(--tile-wrong-rim);
+  animation: jelly-wobble 0.45s ease-out;
+}
+
+.cell.is-wrong .cell__x {
+  display: grid;
+  animation: badge-in 0.25s ease-out 0.1s both;
 }
 
 .cell.is-ignored {
   animation: cell-nudge 0.3s ease;
 }
 
+/* 빙고 줄의 칸: 고른 칸 모양 + 빛 테두리. 줄이 생길 때 한 칸씩 톡 */
+.cell.is-bingo {
+  outline: 3px solid var(--line-glow);
+  outline-offset: 1px;
+  /* backwards: 끝난 뒤에는 transform을 붙잡지 않아 진행 소리 강조(1.06배)가 보인다 */
+  animation: jelly-pop 0.5s ease-out var(--bingo-delay, 0s) backwards;
+}
+
+/* 진행 소리 나는 칸 (2·3단계 빙고) */
 .cell.is-sounding {
-  box-shadow: 0 0 0 4px var(--accent);
+  outline: 3px solid var(--sounding);
+  outline-offset: 1px;
   transform: scale(1.06);
   z-index: 1;
 }
 
-@keyframes cell-pop {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.12); }
-  100% { transform: scale(1); }
-}
-
-@keyframes cell-shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-5px); }
-  40% { transform: translateX(5px); }
-  60% { transform: translateX(-4px); }
-  80% { transform: translateX(3px); }
+/* 빛 테두리가 있어도 키보드 초점은 초점 색으로 보인다 */
+.board .cell:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 @keyframes cell-nudge {
@@ -171,16 +252,16 @@ button.cell:active {
   50% { transform: scale(0.94); }
 }
 
-/* 완성한 줄: 빙고는 굵은 줄, "줄만 완성"은 가는 회색 점선 */
+/* 완성한 줄: 빙고는 굵은 빛 줄, "줄만 완성"은 가는 점선 */
 .board__line {
   fill: none;
   stroke-linecap: round;
 }
 
 .board__line--bingo {
-  stroke: var(--accent);
+  stroke: var(--line-glow);
   stroke-width: 15;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .board__line--full {
@@ -193,11 +274,11 @@ button.cell:active {
 /* 길잡이: ii-V-I 묶음 테두리 */
 .board__guide {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--guide);
   stroke-width: 3;
   stroke-dasharray: 2 8;
   stroke-linecap: round;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 .board__guide.is-done {
@@ -210,55 +291,138 @@ button.cell:active {
   opacity: 1;
 }
 
-/* 결과 화면의 비교용 판 */
+/* ----- 결과·복습 화면의 비교용 판 ----- */
+
 .board--compare {
-  --gap: 4px;
+  --gap: 5px;
+  --lift: var(--lift-sm);
   max-width: 360px;
 }
 
 .board--compare .cell {
-  border-radius: 9px;
-  font-size: clamp(10px, 2.5vw, 13px);
+  border-radius: 12px;
+}
+
+.board--compare .cell__root {
+  font-size: 15px;
+}
+
+.board--compare .cell__suffix {
+  font-size: 12px;
+}
+
+.board--compare .cell__name--long .cell__suffix {
+  font-size: 10.5px;
+}
+
+.board--compare .cell__check,
+.board--compare .cell__x {
+  top: -5px;
+  right: -5px;
+  width: 18px;
+  height: 18px;
+}
+
+.board--compare .cell__check svg,
+.board--compare .cell__x svg {
+  width: 10px;
+  height: 10px;
 }
 
 .board--compare .cell__order {
   width: 17px;
   height: 17px;
   font-size: 10px;
-  top: -4px;
-  left: -4px;
+  bottom: 2px;
+  left: 2px;
 }
 
-/* 컴퓨터의 작은 판: 이름 없이 표시만 */
+/* 비교 판: 판 위 빙고 선이 코드 이름을 덮지 않게 이름을 선 위에 둔다. 선은 칸 사이 틈에서 이어져 보인다 */
+.board--compare .cell__name {
+  position: relative;
+  z-index: 1;
+}
+
+/* 비교 판의 빙고 줄 칸: 빛 바탕 (게임-리마스터-설계문서 4.7). 끝난 판이라 톡 움직임은 없다 */
+.board--compare .cell.is-bingo {
+  --fill: var(--line-glow);
+  --rim: var(--accent-rim);
+  color: var(--primary-ink);
+  outline: none;
+  animation: none;
+}
+
+/* ----- 컴퓨터의 작은 판: 이름 없이 표시만 (설계 4.1 작은 판) ----- */
+
 .board--mini {
-  --gap: 2px;
-  width: 78px;
+  --gap: 3px;
+  width: 47px;
   flex: none;
   margin: 0;
 }
 
 .board--mini .cell {
-  border-radius: 3px;
-  border-width: 1px;
+  --fill: var(--line);
+  border: 0;
+  border-radius: 2px;
+  box-shadow: none;
   padding: 0;
+  transition: none;
 }
 
-.board--mini .cell__check,
-.board--mini .cell__order {
-  display: none !important;
+.board--mini .cell.is-marked {
+  --fill: var(--mini-mark);
 }
 
-.board--mini .board__line--bingo {
-  stroke-width: 22;
-  opacity: 0.8;
+.board--mini .cell.is-bingo {
+  --fill: var(--line-glow);
+  outline: 0;
+  animation: none;
 }
 
-.board--mini .board__line--full {
-  stroke-width: 10;
-  stroke-dasharray: 1 22;
+.board--mini .cell__order,
+.board--mini .board__overlay {
+  display: none;
 }
 
-/* 규칙 그림 (안내 화면) */
+/* ----- 강제 색상 (Windows 고대비, 설계 9.5) -----
+   칸 바탕·그림자는 시스템 색에 맡기고(그림자는 사라진다), 고른 칸은 Highlight,
+   체크·✕ 동그라미는 테두리 2px로 모양이 남게 한다. */
+@media (forced-colors: active) {
+  .cell {
+    border: var(--border) solid CanvasText;
+  }
+
+  .cell.is-marked,
+  .rulefig__cell {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .cell__check,
+  .cell__x,
+  .cell__order,
+  .rulefig__order {
+    border: 2px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .board--mini .cell {
+    border: 1px solid CanvasText;
+  }
+
+  .board--mini .cell.is-marked {
+    background: Highlight;
+  }
+
+  .board__line--bingo {
+    stroke: Highlight;
+  }
+}
+
+/* ----- 규칙 그림 (안내 화면): 고른 칸 모양으로 그린다 ----- */
+
 .rulefigs {
   display: grid;
   gap: 12px;
@@ -272,7 +436,8 @@ button.cell:active {
 .rulefig__row {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
+  gap: 6px;
+  padding-bottom: 3px;
 }
 
 .rulefig__cell {
@@ -280,16 +445,19 @@ button.cell:active {
   display: grid;
   place-items: center;
   aspect-ratio: 1.25;
-  border-radius: 9px;
-  background: var(--primary);
-  color: var(--primary-ink);
-  font-weight: 800;
+  border-radius: 10px;
+  border: var(--border) solid var(--tile-marked-rim);
+  background: var(--tile-marked-bg);
+  box-shadow: var(--lift-sm) var(--tile-marked-rim);
+  color: var(--tile-marked-ink);
+  font-family: var(--font-chord);
+  font-weight: 600;
   font-size: clamp(11px, 3.1vw, 15px);
-  letter-spacing: -0.02em;
 }
 
 .rulefig.is-ok .rulefig__cell.is-part {
-  box-shadow: 0 0 0 3px var(--accent);
+  outline: 3px solid var(--line-glow);
+  outline-offset: 1px;
 }
 
 .rulefig__order {
@@ -302,10 +470,11 @@ button.cell:active {
   height: 18px;
   border-radius: 50%;
   background: var(--accent);
-  color: #1d1400;
-  border: 2px solid var(--surface);
+  color: var(--accent-ink);
+  border: 1.5px solid var(--badge-ring);
+  font-family: var(--font-num);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .rulefig figcaption {

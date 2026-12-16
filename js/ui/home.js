@@ -246,6 +246,23 @@ export function homeScreen(ctx) {
         },
       }),
       guideSlot,
+      // 겉모습과 효과음 (게임-리마스터-설계문서 7.1, D16). 바꾸면 저장하고 ctx.updateSettings가 applyLook을 부른다
+      toggle({
+        id: 'tile-colors',
+        label: '칸을 코드 성질 색으로',
+        checked: ctx.settings.tileColors !== false,
+        hint: 'maj7 민트, m7 라벤더, 7 살구, m7♭5 분홍으로 칠해요.',
+        hintId: 'tile-colors-hint',
+        onChange: (on) => ctx.updateSettings({ tileColors: on }),
+      }),
+      toggle({
+        id: 'sfx-on',
+        label: '효과음',
+        checked: ctx.settings.sfxOn !== false,
+        hint: '맞히면 띵, 빙고면 따라란 소리를 내요. 코드 소리는 그대로예요.',
+        hintId: 'sfx-hint',
+        onChange: (on) => ctx.updateSettings({ sfxOn: on }),
+      }),
     ],
   });
 

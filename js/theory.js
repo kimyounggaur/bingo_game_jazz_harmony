@@ -40,6 +40,23 @@ export function prettyNote(name) {
   return name.replace(/b/g, '♭').replace(/#/g, '♯');
 }
 
+/**
+ * 두 코드의 구성음을 같은 음 / 앞에만 / 뒤에만으로 나눈다 (게임-리마스터-설계문서 7.3, B.7).
+ * 다른 이름의 같은 음(E♭, D♯)은 같은 음으로 본다. 순서는 각 코드의 근음부터, 철자는 각자의 것.
+ * @param {string[]} notesA 예: ['D','F','A','C']
+ * @param {string[]} notesB
+ * @returns {{same: string[], onlyA: string[], onlyB: string[]}} 보기 좋은 이름 ('B♭')
+ */
+export function toneDiff(notesA, notesB) {
+  const pcA = new Set(notesA.map(noteToPc));
+  const pcB = new Set(notesB.map(noteToPc));
+  return {
+    same: notesA.filter((n) => pcB.has(noteToPc(n))).map(prettyNote),
+    onlyA: notesA.filter((n) => !pcB.has(noteToPc(n))).map(prettyNote),
+    onlyB: notesB.filter((n) => !pcA.has(noteToPc(n))).map(prettyNote),
+  };
+}
+
 /** 'Bb' → '시♭' */
 export function solfege(name) {
   return SOLFEGE[name[0]] + prettyNote(name.slice(1));
@@ -134,7 +151,8 @@ export const CHORDS = Object.fromEntries(
   CHORD_TABLE.map(([id, rootName, quality, notes]) => [id, makeChord(id, rootName, quality, notes.split(' '))]),
 );
 
-export const ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
+// 7번째(m7♭5)는 반감7화음 표시를 붙인다 (게임-리마스터-설계문서 복습 카드 예시 "viiø7")
+export const ROMANS = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'viiø7'];
 
 /** 키별 다이어토닉 7th 코드와 V의 대리 (설계 4.2, 4.3) */
 export const KEYS = {

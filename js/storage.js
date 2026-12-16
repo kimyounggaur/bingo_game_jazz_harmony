@@ -25,6 +25,8 @@ export function sanitizeSettings(raw) {
     referenceFirst: typeof src.referenceFirst === 'boolean' ? src.referenceFirst : DEFAULT_SETTINGS.referenceFirst,
     alwaysHint: ALWAYS_HINTS.includes(src.alwaysHint) ? src.alwaysHint : DEFAULT_SETTINGS.alwaysHint,
     guideOn: typeof src.guideOn === 'boolean' ? src.guideOn : DEFAULT_SETTINGS.guideOn,
+    tileColors: typeof src.tileColors === 'boolean' ? src.tileColors : DEFAULT_SETTINGS.tileColors,
+    sfxOn: typeof src.sfxOn === 'boolean' ? src.sfxOn : DEFAULT_SETTINGS.sfxOn,
     seen: {
       intro: Boolean(isObj(src.seen) && src.seen.intro),
       progressionRule: Boolean(isObj(src.seen) && src.seen.progressionRule),

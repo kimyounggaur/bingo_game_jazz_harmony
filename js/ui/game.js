@@ -1,13 +1,15 @@
-// 게임 화면 (설계 문서 8장, 10.3)
+// 게임 화면 (설계 문서 8장, 10.3 / 게임-리마스터-설계문서 4.1~4.4)
 
-import { CPU_LEVELS } from '../config.js';
-import { CHORDS, keysLabel } from '../theory.js';
+import { CPU_LEVELS, TIMING } from '../config.js';
+import { CHORDS, KEYS } from '../theory.js';
 import { answerLabels } from '../modes.js';
 import { countMarks } from '../judge.js';
 import { Match, GameRunner } from '../game.js';
 import { newBests } from '../stats.js';
-import { h, replace } from './dom.js';
+import { h, svg, replace } from './dom.js';
 import { createBoardView } from './boardview.js';
+import { mascotSvg, mascotFor, LINES as MASCOT_LINES, MASCOT_NAME } from './mascot.js';
+import { showCelebration } from './celebrate.js';
 
 /** 정답 안내 문구에 쓰는, 실제로 들린 소리 설명 */
 function heardText(entry) {
@@ -15,6 +17,82 @@ function heardText(entry) {
   if (entry.sound.kind === 'sub') return `들린 소리 ${entry.soundLabel} · ${base}의 대리`;
   if (entry.sound.kind === 'tension') return `들린 소리 ${entry.soundLabel} · ${base}에 텐션 ${entry.sound.tension}`;
   return '';
+}
+
+/** 게임 부제 (설계 8장 T1): "C·F키 · 12초 · 목표 1줄" */
+/**
+ * 안내 문구 조각을 문장으로 잇는다. 뒤에 조각이 더 있는데 문장 끝 부호(. ! ? …)로 끝나지 않으면 마침표를 붙인다.
+ * 예: ['✕ 시간 초과! 정답은 Em7', '컴퓨터가 빙고를 만들었어요.'] → '✕ 시간 초과! 정답은 Em7. 컴퓨터가 빙고를 만들었어요.'
+ * @param {string[]} parts
+ */
+export function joinFeedback(parts) {
+  return parts
+    .map((p, i) => (i < parts.length - 1 && !/[.!?…]$/.test(p) ? `${p}.` : p))
+    .join(' ');
+}
+
+export function gameSubtitle(config) {
+  const keys = config.keys.map((k) => (KEYS[k] ? KEYS[k].label : k)).join('·');
+  const time = config.timeLimitSec > 0 ? `${config.timeLimitSec}초` : '시간 제한 없음';
+  return `${keys}키 · ${time} · 목표 ${config.targetLines}줄`;
+}
+
+/** 칸 색 범례 (설계 8장 T16) */
+const LEGEND = [['maj7', 'maj7'], ['m7', 'm7'], ['7', '7'], ['m7b5', 'm7♭5']];
+
+/** 게임 화면 아이콘: 24×24, 선 2.4, 둥근 끝, currentColor (설계 3.6) */
+function gameIcon(kind) {
+  const base = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2.4',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    class: `gicon gicon--${kind}`,
+  };
+  const p = (d) => svg('path', { d });
+  const head = (cx, cy) => svg('ellipse', { cx, cy, rx: '3', ry: '2.2', transform: `rotate(-20 ${cx} ${cy})` });
+  switch (kind) {
+    case 'exit':
+      return svg('svg', base, p('M19 12H5.5'), p('M11 6l-6 6 6 6'));
+    case 'pause':
+      return svg('svg', { ...base, 'stroke-width': '3' }, p('M9 6v12'), p('M15 6v12'));
+    case 'replay':
+      return svg('svg', base, p('M19.5 12a7.5 7.5 0 1 1-2.2-5.3'), p('M19.5 4v4.5H15'));
+    case 'clock':
+      return svg('svg', base, svg('circle', { cx: '12', cy: '12', r: '8.5' }), p('M12 7.5V12l3 2'));
+    case 'reference': // 소리굽쇠
+      return svg('svg', base, p('M8.5 3v7a3.5 3.5 0 0 0 7 0V3'), p('M12 13.5V21'));
+    case 'arp': // 계단처럼 올라가는 음표 머리 3개
+      return svg('svg', base, head(6, 18), head(12, 12.5), head(18, 7));
+    case 'tones': // 위아래로 쌓인 동그라미 4개
+      return svg('svg', base,
+        svg('circle', { cx: '10.5', cy: '4.6', r: '2.1' }),
+        svg('circle', { cx: '13.5', cy: '9.5', r: '2.1' }),
+        svg('circle', { cx: '10.5', cy: '14.4', r: '2.1' }),
+        svg('circle', { cx: '13.5', cy: '19.3', r: '2.1' }));
+    case 'noTension': // 음표 머리 4개 중 맨 위 1개에 빗금
+      return svg('svg', base,
+        svg('circle', { cx: '12', cy: '4.6', r: '2.1' }),
+        p('M7.5 7.8l9-6.4'),
+        svg('circle', { cx: '12', cy: '10.2', r: '2.1' }),
+        svg('circle', { cx: '12', cy: '15', r: '2.1' }),
+        svg('circle', { cx: '12', cy: '19.8', r: '2.1' }));
+    case 'roman': // 글자 "ii" (Fredoka)
+      return h('span', { class: 'gicon gicon--roman', 'aria-hidden': 'true' }, 'ii');
+    default:
+      return null;
+  }
+}
+
+/** 위 줄 아이콘 버튼: 이름은 버튼 안의 숨은 글과 title (설계 4.1) */
+function gameIconButton({ cls, name, icon, onClick }) {
+  return h('button', { type: 'button', class: `iconbtn ${cls}`, title: name, onClick },
+    gameIcon(icon),
+    h('span', { class: 'sr-only' }, name));
 }
 
 export function gameScreen(ctx, { config, seed }) {
@@ -27,28 +105,53 @@ export function gameScreen(ctx, { config, seed }) {
   let resuming = false;
   let lastResumeMode = 'replay';
   let pauseModal = null;
+  let celebrateModal = null;
+  let lastBingoLine = null; // 축하 창 글에 쓰는, 마지막으로 생긴 내 빙고 줄 (4.5)
+  let starting = false;
   let timerInterval = null;
   let deadline = 0;
   let limitMs = 0;
   let noteTimer = null;
   const soundingTimers = [];
 
-  // ----- 위쪽 줄 -----
-  const topbar = h('div', { class: 'game__top' },
-    h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onClick: requestExit }, '나가기'),
+  // ----- 위쪽 줄: 아이콘 버튼 2개, 제목과 부제 (게임-리마스터-설계문서 4.1) -----
+  const topbar = h('header', { class: 'game__top' },
+    gameIconButton({ cls: 'game__exit', name: '나가기', icon: 'exit', onClick: requestExit }),
     h('div', { class: 'game__title' },
-      h('strong', null, mode.label),
-      h('span', null, `${keysLabel(match.config.keys)}키`)),
-    h('button', { type: 'button', class: 'btn btn--ghost btn--sm', onClick: () => requestPause() }, '일시정지'));
+      h('h1', null, mode.label),
+      h('p', { class: 'game__sub' }, gameSubtitle(match.config))),
+    gameIconButton({ cls: 'game__pause', name: '일시정지', icon: 'pause', onClick: () => requestPause() }));
 
-  // ----- 호출 영역 -----
-  const countEl = h('div', { class: 'call__count' }, h('span', { class: 'call__countlabel' }, '호출'), h('b', null, '0'), ` / ${match.total}`);
-  const statusEl = h('div', { class: 'call__status', role: 'status', 'aria-live': 'polite' }, '준비 중…');
-  const replayButton = h('button', { type: 'button', class: 'btn btn--replay', disabled: true, onClick: () => useHint('replay') },
-    h('span', { class: 'btn__icon', 'aria-hidden': 'true' }, '↻'), '다시 듣기',
-    h('kbd', { class: 'kbd', 'aria-hidden': 'true' }, 'Space'));
+  // ----- 상대 카드: 말랑이, 작은 판, 줄 수 -----
+  const rivalFace = h('div', { class: 'rival__face' }, mascotSvg('idle'));
+  const rivalTalk = h('p', { class: 'rival__talk' }, MASCOT_LINES.ready);
+  let mascotMood = 'idle';
+  const cpuBoard = createBoardView({ board: match.cpuBoard, variant: 'mini', showNames: false, label: `${MASCOT_NAME} 판` });
+  const cpuCount = h('b', null, '0');
+  const rivalCard = h('section', { class: 'rival', 'aria-label': '상대' },
+    rivalFace,
+    h('div', { class: 'rival__text' },
+      h('p', { class: 'rival__who' },
+        h('span', { class: 'rival__name' }, MASCOT_NAME),
+        h('span', { class: 'rival__level' }, `컴퓨터 · ${CPU_LEVELS[match.config.cpuLevel].label}`)),
+      rivalTalk),
+    h('div', { class: 'rival__score' },
+      cpuBoard.el,
+      h('span', { class: 'rival__lines' }, cpuCount, ` / ${target}줄`)));
+
+  // ----- 호출 카드 -----
+  const countEl = h('span', { class: 'call__count' }, '호출 ', h('b', null, '0'), ` / ${match.total}`);
+  const timerText = h('span', { class: 'call__secs' });
+  const timeEl = h('span', { class: 'call__time', hidden: match.config.timeLimitSec === 0 }, gameIcon('clock'), timerText);
+  const statusEl = h('p', { class: 'call__status', role: 'status', 'aria-live': 'polite' }, '준비 중…');
+  const replayButton = h('button', {
+    type: 'button',
+    class: 'btn btn--replay',
+    title: '다시 듣기',
+    disabled: true,
+    onClick: () => useHint('replay'),
+  }, gameIcon('replay'), h('span', { class: 'sr-only' }, '다시 듣기'), h('kbd', { class: 'kbd', 'aria-hidden': 'true' }, 'Space'));
   const timerBar = h('div', { class: 'timer__bar' });
-  const timerText = h('span', { class: 'timer__text' });
   const timerEl = h('div', { class: 'timer', hidden: match.config.timeLimitSec === 0 },
     h('div', {
       class: 'timer__track',
@@ -57,33 +160,39 @@ export function gameScreen(ctx, { config, seed }) {
       'aria-valuemin': '0',
       'aria-valuemax': String(match.config.timeLimitSec),
       'aria-valuenow': String(match.config.timeLimitSec),
-    }, timerBar),
-    timerText);
+    }, timerBar));
 
   const hintDefs = [
-    { type: 'reference', label: '기준음', key: 'R' },
-    { type: 'arp', label: '나눠 듣기' },
-    { type: 'tones', label: '구성음' },
-    { type: 'roman', label: '로마숫자' },
+    { type: 'reference', label: '기준음', icon: 'reference', key: 'R' },
+    { type: 'arp', label: '나눠 듣기', icon: 'arp' },
+    { type: 'tones', label: '구성음', icon: 'tones' },
+    { type: 'roman', label: '로마숫자', icon: 'roman' },
   ];
-  if (match.config.stage === 3) hintDefs.push({ type: 'noTension', label: '텐션 빼고 듣기' });
+  // 3단계: 보이는 글은 짧게, 읽어 줄 이름은 원래대로 (설계 4.1, T14)
+  if (match.config.stage === 3) hintDefs.push({ type: 'noTension', label: '텐션 빼기', name: '텐션 빼고 듣기', icon: 'noTension' });
   const hintButtons = hintDefs.map((def) => h('button', {
     type: 'button',
     class: 'btn btn--hint',
     disabled: true,
     dataset: { hint: def.type },
     onClick: () => useHint(def.type),
-  }, def.label, def.key ? h('kbd', { class: 'kbd', 'aria-hidden': 'true' }, def.key) : null));
+  },
+  gameIcon(def.icon),
+  def.name
+    ? [h('span', { class: 'btn--hint__label', 'aria-hidden': 'true' }, def.label), h('span', { class: 'sr-only' }, def.name)]
+    : h('span', { class: 'btn--hint__label' }, def.label),
+  def.key ? h('kbd', { class: 'kbd', 'aria-hidden': 'true' }, def.key) : null));
 
   const hintEl = h('p', { class: 'call__hint' });
   const feedbackEl = h('p', { class: 'call__feedback', role: 'status', 'aria-live': 'polite' });
 
   const callPanel = h('section', { class: 'call', 'aria-label': '호출' },
-    h('div', { class: 'call__head' }, countEl, statusEl),
-    replayButton,
-    timerEl,
-    h('div', { class: 'call__hints', role: 'group', 'aria-label': '힌트' }, hintButtons),
-    h('div', { class: 'call__info' }, hintEl, feedbackEl));
+    h('div', { class: 'call__head' }, countEl, timeEl),
+    h('div', { class: 'call__main' },
+      replayButton,
+      h('div', { class: 'call__text' }, statusEl, feedbackEl, hintEl)),
+    timerEl);
+  const hintRow = h('div', { class: `call__hints call__hints--${hintButtons.length}`, role: 'group', 'aria-label': '힌트' }, hintButtons);
 
   // ----- 판 -----
   const board = createBoardView({
@@ -93,27 +202,28 @@ export function gameScreen(ctx, { config, seed }) {
     onPress: (cell) => runner.press(cell),
   });
   board.setEnabled(false);
-  const cpuBoard = createBoardView({ board: match.cpuBoard, variant: 'mini', showNames: false, label: '컴퓨터 판' });
 
+  // ----- 아래 줄: 내 빙고, 칸 색 범례 -----
   const myCount = h('b', null, '0');
-  const cpuCount = h('b', null, '0');
-  const statusRow = h('section', { class: 'score', 'aria-label': '점수' },
-    h('div', { class: 'score__side' },
-      h('span', { class: 'score__label' }, '내 빙고'),
-      h('span', { class: 'score__value' }, myCount, ` / ${target}줄`)),
-    h('div', { class: 'score__side score__side--cpu' },
-      h('div', null,
-        h('span', { class: 'score__label' }, `컴퓨터 (${CPU_LEVELS[match.config.cpuLevel].label})`),
-        h('span', { class: 'score__value' }, cpuCount, ` / ${target}줄`)),
-      cpuBoard.el));
+  const foot = h('footer', { class: 'game__foot' },
+    h('span', { class: 'score__mine' }, '내 빙고 ', myCount, ` / ${target}줄`),
+    h('ul', { class: 'legend', 'aria-label': '칸 색: 코드 성질' },
+      LEGEND.map(([quality, text]) => h('li', { class: 'legend__item' },
+        h('span', { class: 'legend__swatch', dataset: { quality }, 'aria-hidden': 'true' }), text))));
+
+  const keyGuide = h('p', { class: 'game__keys' },
+    h('kbd', { class: 'kbd' }, 'Space'), ' 다시 듣기 · ',
+    h('kbd', { class: 'kbd' }, 'R'), ' 기준음 · ',
+    h('kbd', { class: 'kbd' }, 'Esc'), ' 일시정지');
 
   const el = h('main', { class: 'screen screen--game' },
-    h('h1', { class: 'sr-only' }, `${mode.label} 게임`),
     topbar,
-    h('div', { class: 'game__body' },
-      callPanel,
-      h('div', { class: 'game__board' }, board.el),
-      statusRow));
+    rivalCard,
+    callPanel,
+    hintRow,
+    h('div', { class: 'game__board board-plate' }, board.el),
+    foot,
+    keyGuide);
 
   if (match.config.guideOn) board.setGuide(match.progressions('my'));
   updateCpuLabel();
@@ -145,8 +255,25 @@ export function gameScreen(ctx, { config, seed }) {
     for (const button of hintButtons) button.disabled = !enabled;
   }
 
-  function setStatus(text) {
+  /** 질문 글. kind: '' | 'good' | 'bad' (설계 4.3) */
+  function setStatus(text, kind = '') {
     statusEl.textContent = text;
+    statusEl.className = `call__status${kind ? ` is-${kind}` : ''}`;
+  }
+
+  /** 말랑이 표정과 말. 움직임은 사용자가 누른 뒤에만 (소리가 나는 동안에는 움직이지 않는다) */
+  function setMascot(mood, line = null, { animate = false } = {}) {
+    if (mood !== mascotMood) {
+      mascotMood = mood;
+      const face = mascotSvg(mood);
+      if (animate) face.classList.add('is-new');
+      replace(rivalFace, face);
+    }
+    if (line !== null) rivalTalk.textContent = line;
+  }
+
+  function setAnswering(on) {
+    callPanel.classList.toggle('is-answering', on);
   }
 
   function setFeedback(text, kind = '') {
@@ -170,7 +297,9 @@ export function gameScreen(ctx, { config, seed }) {
     const sec = Math.ceil(remainingMs / 1000);
     timerText.textContent = `${Math.max(0, sec)}초`;
     timerBar.parentNode.setAttribute('aria-valuenow', String(Math.max(0, sec)));
-    timerEl.classList.toggle('is-low', limitMs > 0 && remainingMs <= 3000);
+    const low = limitMs > 0 && remainingMs <= 3000;
+    timerEl.classList.toggle('is-low', low);
+    timeEl.classList.toggle('is-low', low);
   }
 
   function onCall({ call, replay }) {
@@ -178,6 +307,8 @@ export function gameScreen(ctx, { config, seed }) {
     clearSounding();
     countEl.querySelector('b').textContent = String(call.number);
     setStatus(replay ? '다시 들려드려요…' : '듣는 중…');
+    setMascot('think', replay ? null : MASCOT_LINES.listening);
+    setAnswering(false);
     setHintsEnabled(false);
     board.setEnabled(false);
     for (const button of hintButtons) button.classList.remove('is-used');
@@ -191,6 +322,8 @@ export function gameScreen(ctx, { config, seed }) {
 
   function onAnswer({ limitMs: limit }) {
     setStatus('어느 코드일까요?');
+    setMascot('think');
+    setAnswering(true);
     setHintsEnabled(true);
     board.setEnabled(true);
     limitMs = limit;
@@ -221,11 +354,12 @@ export function gameScreen(ctx, { config, seed }) {
 
   function updateCpuLabel() {
     const marked = countMarks(match.cpuMarks);
-    cpuBoard.setLabel(`컴퓨터 판: 25칸 중 ${marked}칸 표시, 빙고 ${cpuCount.textContent}줄`);
+    cpuBoard.setLabel(`${MASCOT_NAME} 판: ${marked}칸 표시, 빙고 ${cpuCount.textContent}줄`);
   }
 
   function onResolved(result) {
     stopTimerUi();
+    setAnswering(false);
     setHintsEnabled(false);
     board.setEnabled(false);
     if (noteTimer !== null) {
@@ -270,14 +404,27 @@ export function gameScreen(ctx, { config, seed }) {
     if (result.my.newBingoLines.length > 0) parts.push('빙고!');
     else if (result.my.newFullOnlyLines.length > 0) parts.push('줄은 채웠지만 ii → V → I 가 없어서 빙고는 아니에요.');
     if (result.cpu.newBingoLines.length > 0) parts.push('컴퓨터가 빙고를 만들었어요.');
-    setFeedback(parts.join(' '), kind);
-    setStatus(result.outcome === 'correct' ? '정답' : result.outcome === 'wrong' ? '오답' : '시간 초과');
+    setFeedback(joinFeedback(parts), kind);
+    if (result.my.newBingoLines.length > 0) setStatus('빙고!', 'good');
+    else if (result.outcome === 'correct') setStatus('정답!', 'good');
+    else if (result.outcome === 'wrong') setStatus('아쉬워요', 'bad');
+    else setStatus('시간이 다 됐어요', 'bad');
+    const face = mascotFor(result, { fastMs: TIMING.fastReactionMs });
+    setMascot(face.mood, face.line, { animate: true });
     hintEl.textContent = '';
+
+    const newLines = result.my.newBingoLines;
+    if (newLines.length > 0) lastBingoLine = newLines[newLines.length - 1];
+    // 효과음: 내 빙고 줄이 새로 생기면 따라란, 아니면 맞혔을 때 띵 (6장). 일시정지 중이나 판이 끝난 뒤에는 내지 않는다
+    const sfx = newLines.length > 0 ? 'tada' : result.outcome === 'correct' ? 'ding' : null;
+    if (sfx && !runner.isPaused && runner.state !== 'ended' && typeof ctx.audio.playSfx === 'function') {
+      ctx.audio.playSfx(sfx, { enabled: ctx.settings.sfxOn !== false });
+    }
   }
 
   function onBingo({ progression }) {
     const names = progression.chords.map((id) => CHORDS[id].label).join(' → ');
-    setStatus(`ii → V → I · ${names}`);
+    setStatus(`ii → V → I · ${names}`, 'good');
     clearSounding();
     const steps = [0, 1000, 2000];
     progression.cells.forEach((cell, i) => {
@@ -327,6 +474,8 @@ export function gameScreen(ctx, { config, seed }) {
       noteTimer = null;
     }
     setStatus('일시정지');
+    setMascot('idle', MASCOT_LINES.paused, { animate: true });
+    setAnswering(false);
     setHintsEnabled(false);
     board.setEnabled(false);
     if (pauseModal) return;
@@ -385,7 +534,33 @@ export function gameScreen(ctx, { config, seed }) {
     const bests = newBests(record, previous);
     const saved = ctx.storage.addRecord(record);
     ctx.last = { match, record, outcome, bests, saved: Boolean(saved.ok) && ctx.storage.persistent };
-    ctx.go('result');
+    // 결과 화면으로 바로 가지 않고 게임 화면 위에 축하 창을 띄운다 (4.5, D14)
+    setAnswering(false);
+    setHintsEnabled(false);
+    board.setEnabled(false);
+    celebrateModal = showCelebration(ctx, {
+      outcome,
+      record,
+      lastLine: lastBingoLine,
+      target,
+      onResult: () => {
+        celebrateModal = null;
+        if (!destroyed) ctx.go('result');
+      },
+      onAgain: playAgain,
+    });
+  }
+
+  /** 축하 창의 "한 판 더": 결과 화면을 건너뛰고 같은 설정으로 새 판 (결과 화면의 "한 판 더"와 같은 ctx.startGame) */
+  async function playAgain() {
+    celebrateModal = null;
+    if (starting || destroyed) return;
+    starting = true;
+    try {
+      await ctx.startGame({ onWaiting: () => ctx.ui.toast('소리 준비 중…', 2000) });
+    } finally {
+      starting = false;
+    }
   }
 
   function useHint(type) {
@@ -433,6 +608,11 @@ export function gameScreen(ctx, { config, seed }) {
     },
     destroy() {
       destroyed = true;
+      if (celebrateModal) {
+        const m = celebrateModal;
+        celebrateModal = null;
+        m.close();
+      }
       stopTimerUi();
       clearSounding();
       if (noteTimer !== null) clearTimeout(noteTimer);

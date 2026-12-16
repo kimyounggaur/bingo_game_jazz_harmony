@@ -21,6 +21,15 @@ const SCREENS = {
   info: infoScreen,
 };
 
+/**
+ * 설정에 따라 앱 전체의 겉모습을 바꾼다. 지금은 칸 색 끄기(html.tiles-plain) 하나다 (게임-리마스터-설계문서 7.1).
+ * 앱을 띄울 때와 설정을 바꿀 때 부른다.
+ */
+export function applyLook(settings, doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc || !doc.documentElement) return;
+  doc.documentElement.classList.toggle('tiles-plain', Boolean(settings) && settings.tileColors === false);
+}
+
 const defaultTimers = {
   set: (fn, ms) => setTimeout(fn, ms),
   clear: (id) => clearTimeout(id),
@@ -57,6 +66,7 @@ export function createApp({ root, storage = createStorage(), audio = null, timer
 
     updateSettings(patch) {
       ctx.settings = storage.saveSettings({ ...ctx.settings, ...patch });
+      applyLook(ctx.settings);
       return ctx.settings;
     },
 
@@ -190,6 +200,7 @@ export function createApp({ root, storage = createStorage(), audio = null, timer
 
   // 샘플은 미리 불러온다. 소리 켜기는 첫 터치 때 한다.
   theAudio.prepare();
+  applyLook(ctx.settings);
 
   ctx.go('home');
   if (!ctx.settings.seen.intro) {
