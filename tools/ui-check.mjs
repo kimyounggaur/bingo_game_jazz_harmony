@@ -403,6 +403,10 @@ await step('1단계: 시작하기를 누르면 게임 화면이 열리고 첫 �
   assert.ok(board.cells.every((c) => c.getAttribute('aria-label')), '모든 칸에 읽어 줄 이름이 있어야 해요');
   const longCells = board.cells.filter((c) => textOf($('.cell__name', c)).length >= 5);
   assert.ok(longCells.length > 0 && longCells.every((c) => $('.cell__name', c).classList.contains('cell__name--long')), '5글자 이상 코드 칸에는 cell__name--long 이 붙어야 해요');
+  // C1: 칸마다 코드 성질(data-quality)이 붙어 색이 정해진다
+  const QUALITIES = ['maj7', 'm7', '7', 'm7b5'];
+  assert.ok($$('.board--main .cell').every((c) => QUALITIES.includes(c.dataset.quality)), '게임 판 25칸 모두 data-quality 가 있어야 해요');
+  assert.ok($('.game__board').classList.contains('board-plate'), '판 받침(board-plate)이 있어야 해요');
   assert.ok(audio.calls.includes('call'), '첫 호출 소리가 나야 해요');
   assert.ok(textOf($('.call__count')).includes('1'), '호출 번호가 1이어야 해요');
   assert.equal($$('.btn--hint').length, 4, '1단계 힌트 버튼은 4개');
@@ -449,6 +453,9 @@ await step('1단계: 방향키로 칸을 옮기고 Enter로 고른다 (정답)',
   // 버튼의 Enter는 브라우저가 클릭으로 바꿔 준다
   click(board.cells[good[0]]);
   assert.ok(board.cells[good[0]].classList.contains('is-marked'));
+  // C2: 맞힌 칸에는 SVG 체크 배지
+  assert.ok($('.cell__check svg path', board.cells[good[0]]), '맞힌 칸에 체크 배지(svg)가 있어야 해요');
+  assert.ok(board.cells[good[0]].classList.contains('is-correct'));
   assert.ok(textOf($('.call__feedback')).includes('정답'), '정답 안내가 보여야 해요');
   assert.equal(match.log[0].outcome, 'correct');
   assert.equal(match.log[0].hinted, true, '힌트를 쓴 호출로 기록되어야 해요');
@@ -463,7 +470,20 @@ await step('1단계: 이미 표시한 칸은 무시, 오답과 시간 초과는 
   click(board.cells[marked]);
   assert.equal(runner.state, 'answering', '표시한 칸을 눌러도 호출은 계속');
   assert.ok(textOf($('.call__feedback')).includes('이미 표시한 칸'));
-  assert.equal(answerOnce('wrong'), 'wrong');
+  // C2: 틀린 칸은 0.9초 동안 is-wrong 이고 ✕ 배지가 보인다
+  {
+    const good = candidateCells(match.myBoard, match.myMarks, match.current.card, match.mode);
+    const wrongIndex = match.myBoard.findIndex((id, i) => !match.myMarks[i] && !good.includes(i));
+    assert.ok(wrongIndex >= 0);
+    const cell = board.cells[wrongIndex];
+    click(cell);
+    assert.ok(cell.classList.contains('is-wrong'), '틀린 칸에 is-wrong 이 붙어야 해요');
+    assert.ok($('.cell__x svg path', cell), '틀린 칸에 ✕ 배지(svg)가 있어야 해요');
+    assert.ok(!cell.classList.contains('is-marked'));
+    await new Promise((r) => setTimeout(r, 950));
+    assert.ok(!cell.classList.contains('is-wrong'), '0.9초 뒤 is-wrong 이 떨어져야 해요');
+    clock.advance(6000);
+  }
   const afterWrong = match.log[match.log.length - 1];
   assert.equal(afterWrong.outcome, 'wrong');
   assert.equal(answerOnce('timeout'), 'timeout');
@@ -583,6 +603,8 @@ await step('2단계: 길잡이 테두리가 보이고, 빙고 줄에는 ii-V-I �
     if (audio.calls.filter((c) => c.startsWith('progression')).length > before) sawBingoPlay = true;
     if (app.screen === 'game' && $('.board--main .board__line--bingo')) {
       assert.ok($$('.board--main .cell.has-order').length >= 3, '빙고 줄의 ii-V-I 칸에 순서 번호가 있어야 해요');
+      // C3: 빙고 줄의 칸 5개에 is-bingo
+      assert.ok($$('.board--main .cell.is-bingo').length >= 5, '빙고 줄의 칸에 is-bingo 가 붙어야 해요');
     }
   }
   assert.equal(app.screen, 'result');
@@ -591,6 +613,8 @@ await step('2단계: 길잡이 테두리가 보이고, 빙고 줄에는 ii-V-I �
   stage2Record = records[records.length - 1];
   assert.equal(stage2Record.stage, 2);
   if (stage2Record.myBingos > 0) assert.ok(sawBingoPlay, '내가 빙고를 만들면 진행을 소리로 들려줘야 해요');
+  // C3: 결과의 내 판에서도 빙고 줄 칸 5개에 is-bingo
+  if (stage2Record.myBingos > 0) assert.ok($$('.board--compare')[0].querySelectorAll('.cell.is-bingo').length >= 5, '빙고 줄의 칸에 is-bingo 가 붙어야 해요');
   assert.ok(textOf($('.legend-note')).includes('점선'), '2단계 결과에는 줄만 완성 설명이 있어야 해요');
 });
 

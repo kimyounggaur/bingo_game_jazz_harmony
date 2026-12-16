@@ -1,5 +1,6 @@
-// 빙고 판 그리기 (설계 문서 10.3)
+// 빙고 판 그리기 (설계 문서 10.3, 게임-리마스터-설계문서 4.2)
 // 칸은 버튼, 줄과 길잡이는 판 위에 겹친 SVG로 그린다. 색만으로 구분하지 않는다.
+// 칸 색은 data-quality(코드 성질)로 CSS가 고른다. 고른 칸은 체크, 틀린 칸은 ✕ 동그라미가 붙는다.
 
 import { CHORDS } from '../theory.js';
 import { LINES } from '../judge.js';
@@ -9,6 +10,11 @@ const SIZE = 5;
 
 // SVG 좌표: 판 전체가 500 x 500, 칸 하나가 100 x 100
 const center = (cell) => ({ x: (cell % SIZE) * 100 + 50, y: Math.floor(cell / SIZE) * 100 + 50 });
+
+// 체크와 ✕ 동그라미 안의 그림 (24 x 24, 둥근 선)
+const CHECK_PATH = 'M5 12.5l4.5 4.5L19 7.5';
+const X_PATH = 'M7 7l10 10M17 7L7 17';
+const badgeIcon = (d) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, svg('path', { d }));
 
 /** 'B♭maj7' → ['B♭', 'maj7'] */
 export function splitLabel(label) {
@@ -38,16 +44,20 @@ export function createBoardView({ board, variant = 'main', showNames = true, onP
   }
 
   function makeCell(i) {
-    const [root, suffix] = splitLabel(CHORDS[board[i]].label);
-    const inner = [
-      showNames
-        ? h('span', { class: (root + suffix).length >= 5 ? 'cell__name cell__name--long' : 'cell__name' }, h('span', { class: 'cell__root' }, root), h('span', { class: 'cell__suffix' }, suffix))
-        : null,
-      h('span', { class: 'cell__check', 'aria-hidden': 'true' }, '✓'),
-      h('span', { class: 'cell__order', 'aria-hidden': 'true' }),
-    ];
+    const chord = CHORDS[board[i]];
+    const [root, suffix] = splitLabel(chord.label);
+    const inner = showNames
+      ? [
+        h('span', { class: (root + suffix).length >= 5 ? 'cell__name cell__name--long' : 'cell__name' }, h('span', { class: 'cell__root' }, root), h('span', { class: 'cell__suffix' }, suffix)),
+        h('span', { class: 'cell__check', 'aria-hidden': 'true' }, badgeIcon(CHECK_PATH)),
+        h('span', { class: 'cell__x', 'aria-hidden': 'true' }, badgeIcon(X_PATH)),
+        h('span', { class: 'cell__order', 'aria-hidden': 'true' }),
+      ]
+      // 이름 없는 작은 판: 칸 색으로 코드를 알 수 없게 성질도 붙이지 않는다
+      : [h('span', { class: 'cell__order', 'aria-hidden': 'true' })];
+    const dataset = showNames ? { cell: String(i), quality: chord.quality } : { cell: String(i) };
     if (!interactive) {
-      return h('div', { class: 'cell', role: variant === 'mini' ? null : 'gridcell', dataset: { cell: String(i) } }, inner);
+      return h('div', { class: 'cell', role: variant === 'mini' ? null : 'gridcell', dataset }, inner);
     }
     return h('button', {
       type: 'button',
@@ -55,7 +65,7 @@ export function createBoardView({ board, variant = 'main', showNames = true, onP
       role: 'gridcell',
       tabindex: i === focusIndex ? '0' : '-1',
       'aria-label': cellLabel(i),
-      dataset: { cell: String(i) },
+      dataset,
       onClick: () => onPress(i),
       onFocus: () => setFocusIndex(i, false),
       onKeydown: (e) => onCellKey(e, i),
@@ -151,6 +161,18 @@ export function createBoardView({ board, variant = 'main', showNames = true, onP
     clear(lineLayer);
     for (const i of fullOnly) drawLine(i, 'board__line--full');
     for (const i of bingo) drawLine(i, 'board__line--bingo');
+    // 빙고 줄의 칸에도 빛 테두리 (게임-리마스터-설계문서 4.2). 새로 생긴 줄의 칸만 차례로 톡 튄다.
+    const inBingo = new Map();
+    for (const lineIndex of bingo) {
+      LINES[lineIndex].forEach((cellIndex, n) => {
+        if (!inBingo.has(cellIndex)) inBingo.set(cellIndex, n);
+      });
+    }
+    cells.forEach((cell, i) => {
+      const on = inBingo.has(i);
+      if (on && !cell.classList.contains('is-bingo')) cell.style.setProperty('--bingo-delay', `${inBingo.get(i) * 0.06}s`);
+      cell.classList.toggle('is-bingo', on);
+    });
   }
 
   /** ii → V → I 칸에 1, 2, 3 순서 번호를 붙인다. */

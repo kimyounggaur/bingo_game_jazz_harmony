@@ -112,7 +112,7 @@ export function gameScreen(ctx, { config, seed }) {
     topbar,
     h('div', { class: 'game__body' },
       callPanel,
-      h('div', { class: 'game__board' }, board.el),
+      h('div', { class: 'game__board board-plate' }, board.el),
       statusRow));
 
   if (match.config.guideOn) board.setGuide(match.progressions('my'));
