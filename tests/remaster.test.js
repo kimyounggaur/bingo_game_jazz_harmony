@@ -166,3 +166,230 @@ test('U10 mascotSvg: 5표정 모두 viewBox 64, 읽지 않음, 몸통과 볼을 
     globalThis.document = saved;
   }
 });
+
+// ---- U3 축하 창 글 (4.5 표, 8장 T28~T33) ----
+
+test('U3 celebrationFor: 이김·짐·비김·카드 다 부름 네 경우의 제목, 설명, 표정, 색종이', async () => {
+  const { celebrationFor, CONFETTI_PIECES } = await import('../js/ui/celebrate.js');
+  const record = { myBingos: 1, cpuBingos: 0 };
+
+  const win1 = celebrationFor({ outcome: { result: 'win', reason: 'target', atCall: 9 }, record, lastLine: 10, target: 1 });
+  assert.equal(win1.title, '빙고!');
+  assert.equal(win1.tone, 'celebrate');
+  assert.equal(win1.text, '대각선 ↘을 완성했어요. 호출 9번 만이에요.');
+  assert.equal(win1.mood, 'sad');
+  assert.equal(win1.line, '졌다… 한 판 더 할래?');
+  assert.equal(win1.confetti, CONFETTI_PIECES.full);
+
+  const win1row = celebrationFor({ outcome: { result: 'win', reason: 'target', atCall: 7 }, record, lastLine: 2, target: 1 });
+  assert.equal(win1row.text, '가로 3행을 완성했어요. 호출 7번 만이에요.');
+  const win2 = celebrationFor({ outcome: { result: 'win', reason: 'target', atCall: 14 }, record, lastLine: 5, target: 2 });
+  assert.equal(win2.text, '목표 2줄을 채웠어요. 호출 14번 만이에요.');
+  const winNoLine = celebrationFor({ outcome: { result: 'win', reason: 'target', atCall: 6 }, record, lastLine: null, target: 1 });
+  assert.equal(winNoLine.text, '목표 1줄을 채웠어요. 호출 6번 만이에요.');
+
+  const lose = celebrationFor({ outcome: { result: 'lose', reason: 'target', atCall: 8 }, record, target: 1 });
+  assert.deepEqual(
+    { title: lose.title, tone: lose.tone, text: lose.text, mood: lose.mood, line: lose.line, confetti: lose.confetti },
+    { title: '아쉬워요', tone: 'plain', text: '말랑이가 먼저 목표를 채웠어요.', mood: 'happy', line: '내가 먼저! 한 판 더?', confetti: 0 },
+  );
+
+  const draw = celebrationFor({ outcome: { result: 'draw', reason: 'target', atCall: 8 }, record, target: 1 });
+  assert.equal(draw.title, '둘 다 빙고!');
+  assert.equal(draw.text, '같은 호출에서 둘 다 목표를 채웠어요.');
+  assert.equal(draw.mood, 'wow');
+  assert.equal(draw.line, '우리 똑같네!');
+  assert.ok(draw.confetti > 0 && draw.confetti < CONFETTI_PIECES.full, '비기면 색종이를 적게');
+
+  const deck = (result, my, cpu) => celebrationFor({ outcome: { result, reason: 'deck', atCall: 25 }, record: { myBingos: my, cpuBingos: cpu }, target: 2 });
+  const dw = deck('win', 1, 0);
+  assert.equal(dw.title, '카드를 다 불렀어요');
+  assert.equal(dw.tone, 'plain');
+  assert.equal(dw.text, '내 빙고 1줄 · 말랑이 0줄. 내가 이겼어요!');
+  assert.equal(dw.mood, 'sad');
+  assert.ok(dw.confetti > 0);
+  const dl = deck('lose', 0, 2);
+  assert.equal(dl.text, '내 빙고 0줄 · 말랑이 2줄. 말랑이가 이겼어요.');
+  assert.equal(dl.mood, 'happy');
+  assert.equal(dl.confetti, 0);
+  const dd = deck('draw', 1, 1);
+  assert.equal(dd.text, '내 빙고 1줄 · 말랑이 1줄. 비겼어요.');
+  assert.equal(dd.mood, 'wow');
+  assert.equal(dd.confetti, 0);
+});
+
+// ---- U4 설정 검사 (7.1, 부록 B.6) ----
+
+test('U4 sanitizeSettings: tileColors·sfxOn은 없으면 켬, 불리언이 아니면 기본값, false는 그대로', async () => {
+  const { sanitizeSettings } = await import('../js/storage.js');
+  const { DEFAULT_SETTINGS } = await import('../js/config.js');
+  assert.equal(DEFAULT_SETTINGS.tileColors, true);
+  assert.equal(DEFAULT_SETTINGS.sfxOn, true);
+
+  // 리마스터 전에 저장된 설정: 두 키가 없다
+  const old = {
+    stage: 2, keysByStage: { 1: ['C'], 2: ['C', 'F'], 3: ['C', 'F', 'Bb'] }, timeLimitSec: 8, cpuLevel: 'hard',
+    targetLines: 2, referenceFirst: false, alwaysHint: 'roman', guideOn: true, seen: { intro: true, progressionRule: true },
+  };
+  const cleanOld = sanitizeSettings(old);
+  assert.equal(cleanOld.tileColors, true);
+  assert.equal(cleanOld.sfxOn, true);
+  // 다른 키는 예전과 같은 결과
+  const { tileColors, sfxOn, ...rest } = cleanOld;
+  assert.deepEqual(rest, old);
+
+  for (const bad of ['false', 0, 1, null, 'yes', {}]) {
+    const s = sanitizeSettings({ ...old, tileColors: bad, sfxOn: bad });
+    assert.equal(s.tileColors, true, `tileColors ${JSON.stringify(bad)}`);
+    assert.equal(s.sfxOn, true, `sfxOn ${JSON.stringify(bad)}`);
+  }
+  const off = sanitizeSettings({ ...old, tileColors: false, sfxOn: false });
+  assert.equal(off.tileColors, false);
+  assert.equal(off.sfxOn, false);
+});
+
+// ---- U6 효과음이 나지 않는 때 (6장, 부록 B.4) ----
+
+function sfxClock() {
+  let now = 0;
+  let nextId = 1;
+  const pending = new Map();
+  return {
+    timers: {
+      set(fn, ms) {
+        const id = nextId;
+        nextId += 1;
+        pending.set(id, { at: now + ms, fn });
+        return id;
+      },
+      clear: (id) => pending.delete(id),
+    },
+    get now() {
+      return now;
+    },
+    advance(ms) {
+      const until = now + ms;
+      for (;;) {
+        let next = null;
+        for (const [id, t] of pending) {
+          if (t.at <= until && (!next || t.at < next.t.at)) next = { id, t };
+        }
+        if (!next) break;
+        pending.delete(next.id);
+        now = next.t.at;
+        next.t.fn();
+      }
+      now = until;
+    },
+  };
+}
+
+function sfxTone(clock, { withSynth = true } = {}) {
+  const log = [];
+  class Node {
+    constructor() {
+      this.volume = { value: 0 };
+    }
+    connect() { return this; }
+    toDestination() { return this; }
+  }
+  class Sampler extends Node {
+    constructor() {
+      super();
+      this.loaded = false;
+    }
+    triggerAttack(notes) { log.push(['piano', notes]); }
+    triggerRelease() {}
+    releaseAll() {}
+  }
+  class PolySynth extends Node {
+    triggerAttack(notes) { log.push(['poly', notes]); }
+    triggerRelease() {}
+    releaseAll() {}
+  }
+  class Synth extends Node {
+    constructor(options) {
+      super();
+      this.oscillator = { type: options.oscillator.type };
+      log.push(['new-synth', options.oscillator.type]);
+    }
+    triggerAttackRelease(note, dur, time) { log.push(['sfx', note, dur, time, this.oscillator.type, this.volume.value]); }
+  }
+  let state = 'suspended';
+  const tone = {
+    log,
+    Sampler,
+    PolySynth,
+    Limiter: Node,
+    now: () => clock.now / 1000,
+    start: async () => { state = 'running'; },
+    getContext: () => ({ state }),
+  };
+  if (withSynth) tone.Synth = Synth;
+  return tone;
+}
+
+test('U6 playSfx: 설정 끔, 소리 켜기 전, Tone.js·신스 없음, 예약된 소리가 있으면 아무것도 예약하지 않는다', async () => {
+  const { createAudio } = await import('../js/audio.js');
+  const sfxCount = (tone) => tone.log.filter((e) => e[0] === 'sfx').length;
+
+  // Tone.js가 없음
+  const none = createAudio({ tone: null, embedded: null });
+  assert.equal(none.playSfx('ding'), false);
+
+  // 신스 없음
+  const clockA = sfxClock();
+  const noSynth = sfxTone(clockA, { withSynth: false });
+  const a = createAudio({ tone: noSynth, embedded: null, timers: clockA.timers });
+  await a.unlock();
+  assert.equal(a.playSfx('ding'), false);
+  assert.equal(sfxCount(noSynth), 0);
+
+  const clock = sfxClock();
+  const tone = sfxTone(clock);
+  const audio = createAudio({ tone, embedded: null, timers: clock.timers });
+  // 소리 켜기 전
+  assert.equal(audio.playSfx('ding'), false);
+  await audio.unlock();
+  // 설정 끔
+  assert.equal(audio.playSfx('ding', { enabled: false }), false);
+  assert.equal(audio.playSfx('tada', { enabled: false }), false);
+  // 모르는 이름
+  assert.equal(audio.playSfx('boing'), false);
+  // 코드 소리가 예약돼 있음 (기준음 → 코드)
+  audio.playCall([50, 53, 57, 60], { reference: true });
+  assert.equal(audio.playSfx('ding'), false);
+  assert.equal(sfxCount(tone), 0, '여기까지는 효과음을 하나도 예약하지 않아야 해요');
+  // 진행 소리가 다 끝나면 다시 낼 수 있다
+  clock.advance(5000);
+  assert.equal(audio.playSfx('ding'), true);
+  audio.playProgression([[50, 53, 57, 60], [55, 59, 62, 65], [48, 52, 55, 59]]);
+  assert.equal(audio.playSfx('tada'), false, '진행 소리가 예약돼 있으면 따라란을 버린다');
+  // stopAll 뒤(정답 처리 순간)에는 낸다
+  audio.stopAll();
+  assert.equal(audio.playSfx('tada'), true);
+});
+
+test('U6 playSfx: 켜져 있으면 띵은 사인파 2음, 따라란은 삼각파 4음, -14dB', async () => {
+  const { createAudio } = await import('../js/audio.js');
+  const clock = sfxClock();
+  const tone = sfxTone(clock);
+  const audio = createAudio({ tone, embedded: null, timers: clock.timers });
+  await audio.unlock();
+  assert.equal(audio.playSfx('ding'), true);
+  const ding = tone.log.filter((e) => e[0] === 'sfx');
+  assert.deepEqual(ding.map((e) => e[1]), ['A5', 'E6']);
+  assert.ok(ding.every((e) => e[4] === 'sine' && e[5] === -14 && e[2] === 0.12));
+  assert.ok(Math.abs(ding[1][3] - ding[0][3] - 0.07) < 1e-9, '두 음 사이 0.07초');
+
+  assert.equal(tone.log.filter((e) => e[0] === 'new-synth').length, 1);
+  tone.log.length = 0;
+  assert.equal(audio.playSfx('tada'), true);
+  const tada = tone.log.filter((e) => e[0] === 'sfx');
+  assert.deepEqual(tada.map((e) => e[1]), ['C5', 'E5', 'G5', 'C6']);
+  assert.ok(tada.every((e) => e[4] === 'triangle'));
+  assert.deepEqual(tada.map((e) => e[2]), [0.12, 0.12, 0.12, 0.2], '마지막 음만 0.2초');
+  assert.equal(tone.log.filter((e) => e[0] === 'new-synth').length, 0, '신스는 한 번만 만든다');
+  // 피아노 소리를 건드리지 않는다
+  assert.equal(tone.log.filter((e) => e[0] === 'piano' || e[0] === 'poly').length, 0);
+});

@@ -111,6 +111,16 @@ function fakeAudio() {
       calls.push('soundcheck');
       return 2400;
     },
+    sfxScheduled: 0,
+    playSfx(name, { enabled = true } = {}) {
+      if (!enabled) {
+        calls.push(`sfx-off:${name}`);
+        return false;
+      }
+      this.sfxScheduled += 1;
+      calls.push(`sfx:${name}`);
+      return true;
+    },
     stopAll() {
       calls.push('stop');
     },
@@ -181,8 +191,18 @@ const storage = createStorage();
 const app = createApp({ root, storage, audio, timers: clock.timers, now: clock.now });
 const CALL_MS = Math.round((TIMING.referenceSec + TIMING.gapSec + TIMING.chordSec) * 1000);
 
-/** 지금 게임 화면에서 한 호출을 처리한다. how: 'correct' | 'wrong' | 'timeout' */
-function answerOnce(how) {
+/** 판이 끝나 축하 창이 떠 있으면 "결과 보기"를 눌러 결과 화면으로 간다 (C6) */
+function finishCelebration() {
+  const box = $('.modal--celebrate');
+  assert.ok(box, '판이 끝나면 축하 창이 떠야 해요');
+  click(buttonByText('결과 보기', box));
+}
+
+/**
+ * 지금 게임 화면에서 한 호출을 처리한다. how: 'correct' | 'wrong' | 'timeout'
+ * toResult: 판이 끝나면 축하 창에서 결과 화면으로 넘어간다 (끄면 축하 창이 떠 있는 채로 둔다)
+ */
+function answerOnce(how, { toResult = true } = {}) {
   const screen = app.currentScreen;
   const { match, runner, board } = screen;
   if (runner.state === 'calling') clock.advance(CALL_MS + 5);
@@ -208,7 +228,12 @@ function answerOnce(how) {
     clock.advance(limit + 5);
   }
   // 정답 확인 → (빙고면 진행 재생) → 다음 호출 또는 끝
-  clock.advance(6000);
+  if (toResult) clock.advance(6000);
+  else {
+    // 축하 창을 지켜볼 때는 창이 뜨는 순간 멈춘다 (색종이가 지워지기 전)
+    for (let t = 0; t < 6000 && !document.querySelector('.modal--celebrate'); t += 50) clock.advance(50);
+  }
+  if (toResult && app.screen === 'game' && runner.state === 'ended') finishCelebration();
   return type;
 }
 
@@ -477,6 +502,7 @@ await step('1단계: 방향키로 칸을 옮기고 Enter로 고른다 (정답)',
   assert.ok($('.cell__check svg path', board.cells[good[0]]), '맞힌 칸에 체크 배지(svg)가 있어야 해요');
   assert.ok(board.cells[good[0]].classList.contains('is-correct'));
   assert.ok(textOf($('.call__feedback')).includes('정답'), '정답 안내가 보여야 해요');
+  assert.ok(['sfx:ding', 'sfx:tada'].includes(audio.calls[audio.calls.length - 1]), `맞히면 효과음 (마지막 소리: ${audio.calls[audio.calls.length - 1]})`);
   assert.equal(match.log[0].outcome, 'correct');
   assert.equal(match.log[0].hinted, true, '힌트를 쓴 호출로 기록되어야 해요');
   clock.advance(6000);
@@ -546,9 +572,41 @@ await step('1단계: 나가기는 확인을 묻고, 계속하기와 Esc(본문 �
 });
 
 let firstRecord = null;
-await step('1단계: 끝까지 하면 결과 화면이 열리고 기록이 저장된다', async () => {
-  playToEnd(() => 'correct');
+await step('1단계: 끝까지 하면 축하 창이 뜨고, 결과 보기(Esc)로 결과 화면이 열리고 기록이 저장된다', async () => {
+  const { runner } = app.currentScreen;
+  let guard = 0;
+  while (runner.state !== 'ended') {
+    guard += 1;
+    assert.ok(guard <= 40, '판이 끝나지 않아요');
+    answerOnce('correct', { toResult: false });
+  }
+  // 축하 창 (C6): 기록은 창이 뜨기 전에 이미 저장되어 있다
+  assert.equal(app.screen, 'game');
+  const box = $('.modal--celebrate');
+  assert.ok(box, '판이 끝나면 축하 창이 떠야 해요');
+  assert.ok(root.hasAttribute('inert'), '축하 창이 떠 있는 동안 뒤 화면은 잠겨요');
+  assert.equal(storage.loadRecords().length, 1, '축하 창이 뜰 때 기록은 이미 저장돼 있어요');
+  const { outcome, record } = app.last;
+  const expectTitle = outcome.reason === 'deck' ? '카드를 다 불렀어요' : { win: '빙고!', lose: '아쉬워요', draw: '둘 다 빙고!' }[record.result];
+  assert.equal(textOf($('.modal__title', box)), expectTitle);
+  assert.equal(box.querySelector('.modal__title').tagName, 'H2', '창 제목은 h2');
+  assert.ok($('.celebrate__text', box) && textOf($('.celebrate__text', box)).length > 0);
+  assert.ok($('.celebrate__face svg.mascot', box), '축하 창에 말랑이 얼굴');
+  assert.equal(document.activeElement, buttonByText('결과 보기', box), '처음 초점은 결과 보기');
+  assert.ok(buttonByText('한 판 더', box));
+  const bits = $$('.confetti .confetti__bit');
+  if (record.result === 'win') {
+    assert.equal(bits.length, 24, '이기면 색종이 24조각');
+    assert.equal($('.confetti').getAttribute('aria-hidden'), 'true');
+  }
+  if (record.result === 'lose') assert.equal(bits.length, 0, '지면 색종이가 없어요');
+  assertCleanText('축하 창');
+  clock.advance(TIMING.confettiMs + 500);
+  assert.equal($$('.confetti').length, 0, '색종이는 떨어진 뒤 지워져요');
+  key(document.body, { key: 'Escape' });
+  await flush();
   assert.equal(app.screen, 'result');
+  assert.equal($('.modal--celebrate'), null);
   assertCleanText('결과 화면');
   const records = storage.loadRecords();
   assert.equal(records.length, 1, '기록이 1개 저장되어야 해요');
@@ -705,6 +763,90 @@ await step('3단계 복습: 들린 소리와 정답이 다를 때 함께 보여 
     assert.ok(textOf($('.review__list')).includes('들린 소리'));
   }
   click(buttonByText('처음으로'));
+});
+
+// ===== 4-1. 축하 창의 한 판 더, 설정 스위치 2개 =====
+await step('축하 창 "한 판 더": 결과 화면 없이 같은 설정으로 새 판, 기록은 1개 늘어난다 (C7)', async () => {
+  assert.equal(app.screen, 'home');
+  const count = storage.loadRecords().length;
+  click(action('start'));
+  await flush();
+  assert.equal(app.screen, 'game');
+  const first = app.currentScreen;
+  let guard = 0;
+  while (first.runner.state !== 'ended') {
+    guard += 1;
+    assert.ok(guard <= 40, '판이 끝나지 않아요');
+    answerOnce('correct', { toResult: false });
+  }
+  assert.equal(storage.loadRecords().length, count + 1, '기록이 1개 늘어요');
+  const box = $('.modal--celebrate');
+  assert.ok(box);
+  click(buttonByText('한 판 더', box));
+  await flush();
+  assert.equal(app.screen, 'game', '결과 화면을 건너뛰고 새 판');
+  assert.notEqual(app.currentScreen, first);
+  assert.equal(app.currentScreen.match.log.length, 0);
+  assert.equal(app.currentScreen.match.config.stage, first.match.config.stage, '같은 설정');
+  assert.equal($('.modal--celebrate'), null, '축하 창은 닫혀요');
+  assert.ok(!root.hasAttribute('inert'));
+  assert.equal(storage.loadRecords().length, count + 1);
+  // 새 판은 기록에 남기지 않고 나간다
+  click(buttonByText('나가기'));
+  click(buttonByText('나가기', modal()));
+  await flush();
+  assert.equal(app.screen, 'home');
+  assert.equal(storage.loadRecords().length, count + 1);
+});
+
+await step('설정 스위치: 칸 색을 끄면 html.tiles-plain, 효과음을 끄면 효과음을 예약하지 않는다 (C8)', async () => {
+  assert.equal(app.screen, 'home');
+  const switchFor = (label) => {
+    const input = $$('input[type="checkbox"]').find((i) => textOf(i.closest('.field')).includes(label));
+    assert.ok(input, `"${label}" 스위치가 없어요`);
+    return input;
+  };
+  const setSwitch = (input, on) => {
+    input.checked = on;
+    input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  };
+  const colors = switchFor('칸을 코드 성질 색으로');
+  const sfx = switchFor('효과음');
+  assert.ok(colors.checked && sfx.checked, '두 스위치는 기본으로 켜져 있어요');
+  assert.ok(textOf(colors.closest('.field')).includes('maj7 민트, m7 라벤더, 7 살구, m7♭5 분홍으로 칠해요.'));
+  assert.ok(textOf(sfx.closest('.field')).includes('맞히면 띵, 빙고면 따라란 소리를 내요. 코드 소리는 그대로예요.'));
+  assert.ok(!document.documentElement.classList.contains('tiles-plain'));
+  setSwitch(colors, false);
+  setSwitch(sfx, false);
+  assert.equal(storage.loadSettings().tileColors, false, '칸 색 끔이 저장돼요');
+  assert.equal(storage.loadSettings().sfxOn, false, '효과음 끔이 저장돼요');
+  assert.ok(document.documentElement.classList.contains('tiles-plain'), 'html 에 tiles-plain');
+
+  pickRadio('stage', 1);
+  await flush();
+  pickRadio('time', 12);
+  await flush();
+  click(action('start'));
+  await flush();
+  assert.equal(app.screen, 'game');
+  assert.ok(document.documentElement.classList.contains('tiles-plain'), '게임 화면에서도 tiles-plain');
+  const scheduled = audio.sfxScheduled;
+  const offBefore = audio.calls.filter((c) => c.startsWith('sfx-off:')).length;
+  answerOnce('correct');
+  answerOnce('correct');
+  assert.ok(audio.calls.filter((c) => c.startsWith('sfx-off:')).length >= offBefore + 2, '맞히면 효과음을 부르되 끔으로 알려요');
+  assert.equal(audio.sfxScheduled, scheduled, '효과음을 끄면 소리 예약 0개');
+  click(buttonByText('나가기'));
+  click(buttonByText('나가기', modal()));
+  await flush();
+  assert.equal(app.screen, 'home');
+
+  // 다시 켜 둔다
+  setSwitch(switchFor('칸을 코드 성질 색으로'), true);
+  setSwitch(switchFor('효과음'), true);
+  assert.equal(storage.loadSettings().tileColors, true);
+  assert.equal(storage.loadSettings().sfxOn, true);
+  assert.ok(!document.documentElement.classList.contains('tiles-plain'));
 });
 
 // ===== 5. 기록 =====

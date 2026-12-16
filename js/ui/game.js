@@ -9,6 +9,7 @@ import { newBests } from '../stats.js';
 import { h, svg, replace } from './dom.js';
 import { createBoardView } from './boardview.js';
 import { mascotSvg, mascotFor, LINES as MASCOT_LINES, MASCOT_NAME } from './mascot.js';
+import { showCelebration } from './celebrate.js';
 
 /** 정답 안내 문구에 쓰는, 실제로 들린 소리 설명 */
 function heardText(entry) {
@@ -93,6 +94,9 @@ export function gameScreen(ctx, { config, seed }) {
   let resuming = false;
   let lastResumeMode = 'replay';
   let pauseModal = null;
+  let celebrateModal = null;
+  let lastBingoLine = null; // 축하 창 글에 쓰는, 마지막으로 생긴 내 빙고 줄 (4.5)
+  let starting = false;
   let timerInterval = null;
   let deadline = 0;
   let limitMs = 0;
@@ -397,6 +401,14 @@ export function gameScreen(ctx, { config, seed }) {
     const face = mascotFor(result, { fastMs: TIMING.fastReactionMs });
     setMascot(face.mood, face.line, { animate: true });
     hintEl.textContent = '';
+
+    const newLines = result.my.newBingoLines;
+    if (newLines.length > 0) lastBingoLine = newLines[newLines.length - 1];
+    // 효과음: 내 빙고 줄이 새로 생기면 따라란, 아니면 맞혔을 때 띵 (6장). 일시정지 중이나 판이 끝난 뒤에는 내지 않는다
+    const sfx = newLines.length > 0 ? 'tada' : result.outcome === 'correct' ? 'ding' : null;
+    if (sfx && !runner.isPaused && runner.state !== 'ended' && typeof ctx.audio.playSfx === 'function') {
+      ctx.audio.playSfx(sfx, { enabled: ctx.settings.sfxOn !== false });
+    }
   }
 
   function onBingo({ progression }) {
@@ -511,7 +523,33 @@ export function gameScreen(ctx, { config, seed }) {
     const bests = newBests(record, previous);
     const saved = ctx.storage.addRecord(record);
     ctx.last = { match, record, outcome, bests, saved: Boolean(saved.ok) && ctx.storage.persistent };
-    ctx.go('result');
+    // 결과 화면으로 바로 가지 않고 게임 화면 위에 축하 창을 띄운다 (4.5, D14)
+    setAnswering(false);
+    setHintsEnabled(false);
+    board.setEnabled(false);
+    celebrateModal = showCelebration(ctx, {
+      outcome,
+      record,
+      lastLine: lastBingoLine,
+      target,
+      onResult: () => {
+        celebrateModal = null;
+        if (!destroyed) ctx.go('result');
+      },
+      onAgain: playAgain,
+    });
+  }
+
+  /** 축하 창의 "한 판 더": 결과 화면을 건너뛰고 같은 설정으로 새 판 (결과 화면의 "한 판 더"와 같은 ctx.startGame) */
+  async function playAgain() {
+    celebrateModal = null;
+    if (starting || destroyed) return;
+    starting = true;
+    try {
+      await ctx.startGame({ onWaiting: () => ctx.ui.toast('소리 준비 중…', 2000) });
+    } finally {
+      starting = false;
+    }
   }
 
   function useHint(type) {
@@ -559,6 +597,11 @@ export function gameScreen(ctx, { config, seed }) {
     },
     destroy() {
       destroyed = true;
+      if (celebrateModal) {
+        const m = celebrateModal;
+        celebrateModal = null;
+        m.close();
+      }
       stopTimerUi();
       clearSounding();
       if (noteTimer !== null) clearTimeout(noteTimer);

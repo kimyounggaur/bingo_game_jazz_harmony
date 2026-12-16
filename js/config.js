@@ -22,6 +22,7 @@ export const TIMING = {
   feedbackWrongMs: 1200,   // 틀리거나 시간 초과일 때 (정답 이름을 읽을 시간)
   bingoPauseMs: 500,       // 빙고 줄을 강조하고 진행 소리를 시작하기 전
   fastReactionMs: 3000,    // 이보다 빨리 맞히면 말랑이가 "오, 빠르다!" (게임-리마스터-설계문서 4.3)
+  confettiMs: 1200,        // 축하 창 색종이가 떨어지는 시간 (게임-리마스터-설계문서 4.5)
 };
 
 export const TIME_LIMITS = [0, 12, 8, 5]; // 0 = 제한 없음
@@ -78,5 +79,7 @@ export const DEFAULT_SETTINGS = {
   referenceFirst: true,
   alwaysHint: 'none',   // 'none' | 'tones' | 'roman'
   guideOn: false,       // 진행 길잡이 (2·3단계)
+  tileColors: true,     // 칸을 코드 성질 색으로 (게임-리마스터-설계문서 7.1, D2)
+  sfxOn: true,          // 맞힘 띵, 빙고 따라란 효과음 (게임-리마스터-설계문서 6장, D9)
   seen: { intro: false, progressionRule: false },
 };

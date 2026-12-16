@@ -845,6 +845,114 @@ h2[tabindex="-1"]:focus-visible {
   flex: 1 1 120px;
 }
 
+/* 축하 창 (게임-리마스터-설계문서 4.5). 판이 끝나면 게임 화면 위에 뜬다 */
+.modal--celebrate {
+  position: relative;
+  z-index: 1;
+  width: min(330px, calc(100vw - 40px));
+  padding: 18px 20px 22px;
+  border-radius: 22px;
+  border-width: 2px;
+  box-shadow: 0 4px 0 var(--line);
+  text-align: center;
+  justify-items: center;
+  gap: 12px;
+  animation: float-up 0.3s ease-out both;
+}
+
+.modal--celebrate .modal__title {
+  font-size: 54px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--celebrate);
+}
+
+.modal--celebrate.is-plain .modal__title {
+  font-size: 40px;
+  color: var(--ink);
+}
+
+.modal--celebrate .modal__body {
+  justify-items: center;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.celebrate__text {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.celebrate__mascot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--ink);
+  text-align: left;
+}
+
+.celebrate__mascot.is-face-only {
+  padding: 6px;
+}
+
+.celebrate__face,
+.celebrate__face .mascot {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+
+.modal--celebrate .modal__actions {
+  flex-direction: column;
+  align-self: stretch;
+  width: 100%;
+  gap: 10px;
+}
+
+.modal--celebrate .modal__actions .btn {
+  flex: none;
+  width: 100%;
+  min-height: 50px;
+}
+
+.modal--celebrate .modal__actions .btn--primary {
+  min-height: 54px;
+  font-size: 1.15rem;
+}
+
+/* 색종이: 창 뒤, 어두운 바탕 위에서 1.2초 떨어지고 사라진다. 누를 수 없고 읽지 않는다 */
+.confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti__bit {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation-name: confetti-fall;
+  animation-duration: 1.2s;
+  animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
+  animation-fill-mode: forwards;
+}
+
+.confetti__bit--1 { background: #FF9EB1; }
+.confetti__bit--2 { background: #FFD66B; }
+.confetti__bit--3 { background: #C9F2E1; }
+.confetti__bit--4 { background: #E3DCFF; }
+.confetti__bit--5 { background: #FFDDB8; }
+
 .toast-box {
   position: fixed;
   left: 0;
@@ -926,11 +1034,17 @@ html.has-dock .toast-box {
 }
 
 @keyframes confetti-fall {
-  from { transform: translateY(-10vh) rotate(0); }
-  to { transform: translateY(100vh) rotate(540deg); }
+  from { transform: translateY(-10vh) rotate(0); opacity: 1; }
+  85% { opacity: 1; }
+  to { transform: translateY(100vh) rotate(540deg); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* 색종이는 JS에서도 만들지 않지만, 혹시 남아도 보이지 않게 (D8) */
+  .confetti {
+    display: none;
+  }
+
   *,
   *::before,
   *::after {

@@ -303,6 +303,46 @@ export function createAudio({
     return playSequence(chords.map((midi, i) => ({ midi, sec: secs[i] ?? secs[secs.length - 1] })));
   }
 
+  // 효과음: 맞히면 띵, 내 빙고 줄이 새로 생기면 따라란 (게임-리마스터-설계문서 6장, 부록 B.4)
+  // 파일 없이 Tone.Synth로 만든다. 피아노보다 확실히 작게(-14dB) 리미터 출력에 잇는다.
+  let sfxSynth = null;
+  const SFX = {
+    ding: { type: 'sine', notes: [['A5', 0], ['E6', 0.07]], dur: 0.12 },
+    tada: { type: 'triangle', notes: [['C5', 0], ['E5', 0.07], ['G5', 0.14], ['C6', 0.21]], dur: 0.12, lastDur: 0.2 },
+  };
+
+  /**
+   * 효과음 하나를 낸다. 설정이 꺼짐, 소리를 아직 못 켬, Tone.js 없음,
+   * 코드·기준음·진행 소리가 예약돼 있으면 내지 않는다.
+   * @param {'ding'|'tada'} name
+   * @param {{enabled?: boolean}} [options] enabled: 설정 sfxOn
+   * @returns {boolean} 소리를 예약했는지
+   */
+  function playSfx(name, { enabled = true } = {}) {
+    const sfx = SFX[name];
+    if (!enabled || !sfx || !Tone || !unlocked || typeof Tone.Synth !== 'function') return false;
+    if (pending.size > 0) return false; // 코드·진행 소리가 예약돼 있으면 버린다
+    try {
+      if (!sfxSynth) {
+        sfxSynth = new Tone.Synth({
+          oscillator: { type: sfx.type },
+          envelope: { attack: 0.005, decay: 0.15, sustain: 0, release: 0.1 },
+        });
+        sfxSynth.volume.value = -14;
+        sfxSynth.connect(getOutput());
+      }
+      if (sfxSynth.oscillator) sfxSynth.oscillator.type = sfx.type;
+      const t = Tone.now() + 0.01;
+      sfx.notes.forEach(([note, at], i) => {
+        const last = i === sfx.notes.length - 1;
+        sfxSynth.triggerAttackRelease(note, last && sfx.lastDur ? sfx.lastDur : sfx.dur, t + at);
+      });
+    } catch {
+      return false;
+    }
+    return true;
+  }
+
   /** 소리 확인: 도-미-솔과 Cmaj7 */
   function playSoundCheck() {
     stopAll();
@@ -334,6 +374,7 @@ export function createAudio({
     playSequence,
     playProgression,
     playSoundCheck,
+    playSfx,
     stopAll,
   };
 }
